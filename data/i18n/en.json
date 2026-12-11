@@ -43,7 +43,9 @@
     },
     "disclaimer": "Unofficial beta demo, provided as is, without guarantees. For real surveys, use [1KA](https://www.1ka.si) or [1KA Arnes](https://1ka.arnes.si/index.php?lang_id=2).",
     "credit": "Elements as implemented in [1KA](https://www.1ka.si), developed at the [University of Ljubljana](https://www.uni-lj.si/en), [Faculty of Social Sciences](https://www.fdv.uni-lj.si/en), [Centre for Social Informatics](https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics).",
-    "licenses": "Code: MIT. Text: CC BY 4.0. Fonts: Fraunces, Source Sans 3 and Space Grotesk, SIL OFL 1.1."
+    "licenses": "Code: MIT. Text: CC BY 4.0. Fonts: Fraunces, Source Sans 3 and Space Grotesk, SIL OFL 1.1.",
+    "privacy": "Your answers stay on this page only and are gone when you close it.",
+    "privacyStrong": "Nothing is saved or sent, and no cookies are used."
   },
   "spec": {
     "intro": {

@@ -1,4 +1,4 @@
-// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the Mark III additions N1-N14).
+// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the Mark III additions N1-N16).
 // Not part of the site: needs Node 18+, playwright-core and Chrome. Serve the repo first (python3 -m http.server 8123), then:
 //   PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs CHROME=/usr/bin/google-chrome node tests/e2e.mjs [id,id,...]
 // BASELINE_URL (optional) points at a server running the previous version; only O7 uses it.
@@ -105,7 +105,15 @@ async function contrastAudit(page, selectors, { icons = false } = {}) {
         if (!icons && !own) continue;
         const size = parseFloat(style.fontSize);
         const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-        const colors = icons ? [...element.querySelectorAll("svg path,svg circle")].map(shape => shape.getAttribute("stroke") || shape.getAttribute("fill") || style.color).filter(color => color !== "none").map(color => color.toLowerCase() === "currentcolor" ? style.color : color) : [style.color];
+        const fade = Number(style.opacity);
+        const withFade = color => {
+          if (!(fade > 0 && fade < 1)) return color;
+          const parts = color.match(/[\d.]+/g);
+          if (!parts) return color;
+          const alpha = (parts.length > 3 ? Number(parts[3]) : 1) * fade;
+          return `rgba(${parts.slice(0, 3).join(", ")}, ${alpha})`;
+        };
+        const colors = icons ? [...element.querySelectorAll("svg path,svg circle")].map(shape => shape.getAttribute("stroke") || shape.getAttribute("fill") || style.color).filter(color => color !== "none").map(color => withFade(color.toLowerCase() === "currentcolor" ? style.color : color)) : [withFade(style.color)];
         let box = rect;
         if (!icons) {
           const range = document.createRange();
@@ -823,8 +831,8 @@ test("N9", "EN: type names as 'in 1KA: <name>', no Slovenian outside those lines
 test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
   const expect = {
-    en: [{ text: "1KA", sub: "", accent: "blue" }, { text: "1KAPANEL", sub: "PANEL", accent: "red" }, { text: "CDI", sub: "", accent: "" }, { text: "WebSMBOOK", sub: "BOOK", accent: "" }],
-    sl: [{ text: "1KA", sub: "", accent: "blue" }, { text: "1KAPANEL", sub: "PANEL", accent: "red" }, { text: "CDI", sub: "", accent: "" }, { text: "WebSMKNJIGA", sub: "KNJIGA", accent: "" }]
+    en: [{ text: "1KA", sub: "" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDI", sub: "" }, { text: "WebSMBOOK", sub: "BOOK" }],
+    sl: [{ text: "1KA", sub: "" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDI", sub: "" }, { text: "WebSMKNJIGA", sub: "KNJIGA" }]
   };
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
@@ -832,19 +840,38 @@ test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1
       const glyph = link.querySelector(".glyph");
       const box = link.getBoundingClientRect();
       const g = glyph.getBoundingClientRect();
-      return { text: glyph.textContent.replace(/\s+/g, ""), sub: link.querySelector(".glyph-sub")?.textContent ?? "", accent: link.querySelector(".glyph-accent")?.className ?? "", accentText: link.querySelector(".glyph-accent")?.textContent ?? "", img: link.querySelectorAll("img").length, w: box.width, h: box.height, label: link.getAttribute("aria-label"), inside: g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5 };
+      const linkColor = getComputedStyle(link).color;
+      const parts = [...glyph.querySelectorAll(".glyph-mark,.glyph-sub")].map(part => getComputedStyle(part));
+      return { text: glyph.textContent.replace(/\s+/g, ""), sub: link.querySelector(".glyph-sub")?.textContent ?? "", accents: glyph.querySelectorAll(".glyph-accent").length, colors: parts.map(part => part.color), linkColor, weight: parts.map(part => part.fontWeight), opacity: parts.map(part => part.opacity), img: link.querySelectorAll("img").length, w: box.width, h: box.height, label: link.getAttribute("aria-label"), inside: g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5 };
     }));
     r.forEach((item, index) => {
       const want = expect[lang][index];
       eq([item.text, item.sub], [want.text, want.sub], `${lang} glyph ${index}`);
-      check(item.img === 0 && item.w >= 44 && item.h >= 44 && item.inside && item.label.endsWith(NEW_TAB[lang]), `${lang} fit ${index}: ${JSON.stringify(item)}`);
-      if (want.accent) check(item.accent.includes(want.accent) && item.accentText === "1", `${lang} accent ${index}`);
+      check(item.img === 0 && item.accents === 0 && item.colors.length > 0 && item.colors.every(color => color === item.linkColor), `${lang} color ${index}: ${item.colors.join(" ")} vs ${item.linkColor}`);
+      check(item.weight.every(weight => weight === "400") && item.opacity.every(opacity => opacity === "0.85"), `${lang} weight ${index}: ${item.weight.join(" ")} ${item.opacity.join(" ")}`);
+      check(item.w >= 44 && item.h >= 44 && item.inside && item.label.endsWith(NEW_TAB[lang]), `${lang} fit ${index}: ${JSON.stringify(item)}`);
     });
     if (lang === "sl") check(!/\bBOOK\b/.test(await s.page.evaluate(() => document.body.innerText)), "BOOK visible in SL");
-    const result = await contrastAudit(s.page, ".glyph-accent,.glyph-mark,.glyph-sub");
+    const result = await contrastAudit(s.page, ".glyph-mark,.glyph-sub");
     console.log(`      N10 ${theme}/${lang}: lowest glyph contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
     check(result.count > 0 && result.ratio >= 4.5, `glyph contrast ${result.ratio.toFixed(2)} on ${result.what}`);
   }
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  for (const lang of ["en", "sl"]) {
+    await setLang(s.page, lang);
+    const fit = await s.page.evaluate(() => [...document.querySelectorAll(".header-link")].map(link => {
+      const glyph = link.querySelector(".glyph");
+      const box = link.getBoundingClientRect();
+      const g = glyph.getBoundingClientRect();
+      const inside = g.width >= 10 && g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5;
+      const unclipped = [...glyph.querySelectorAll(".glyph-mark,.glyph-sub")].every(part => part.scrollWidth <= part.clientWidth + 1);
+      return inside && unclipped;
+    }));
+    check(fit.every(Boolean), `${theme} 390 ${lang} glyph fit`);
+  }
+  const narrow = await contrastAudit(s.page, ".glyph-mark,.glyph-sub");
+  console.log(`      N10 ${theme}/390: lowest glyph contrast ${narrow.ratio.toFixed(2)}:1 over ${narrow.count} samples`);
+  check(narrow.count > 0 && narrow.ratio >= 4.5, `390 glyph contrast ${narrow.ratio.toFixed(2)} on ${narrow.what}`);
   await s.close();
 });
 
@@ -972,6 +999,47 @@ test("N14", "Other label: no word breaks across lines at 390 px", THEMES, async 
     await checkRows("water");
     await s.close();
   }
+});
+
+test("N15", "Header icon links are not underlined", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const lines = () => s.page.$$eval(".header-link", items => items.map(item => getComputedStyle(item).textDecorationLine));
+  eq(await lines(), ["none", "none", "none", "none"], "at rest");
+  await s.page.locator(".header-link").nth(1).hover();
+  eq(await lines(), ["none", "none", "none", "none"], "hover");
+  for (let i = 0; i < 12 && !(await s.page.evaluate(() => document.activeElement.matches(".header-link"))); i++) await s.page.keyboard.press("Tab");
+  const focused = await s.page.evaluate(() => {
+    const element = document.activeElement;
+    const style = getComputedStyle(element);
+    return { link: element.matches(".header-link"), line: style.textDecorationLine, ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2 };
+  });
+  eq(focused, { link: true, line: "none", ring: true }, "focus");
+  await s.close();
+});
+
+test("N16", "Footer privacy line, tidy at 390 and 1280", THEMES, async theme => {
+  const copy = {
+    en: ["Your answers stay on this page only and are gone when you close it.", "Nothing is saved or sent, and no cookies are used."],
+    sl: ["Odgovori ostanejo le na tej strani in izginejo, ko jo zaprete.", "Nič se ne shrani ali pošlje, piškotkov ne uporabljamo."]
+  };
+  for (const lang of ["en", "sl"]) {
+    for (const [w, h] of [[390, 844], [1280, 800]]) {
+      const s = await open({ hash: hashFor(lang, theme), w, h });
+      const info = await s.page.evaluate(() => {
+        const paragraph = document.querySelector("footer .privacy");
+        const strong = paragraph.querySelector("strong");
+        const weight = getComputedStyle(strong).fontWeight;
+        return { text: paragraph.textContent, strong: strong.textContent, bold: weight === "bold" || Number(weight) >= 600, scroll: document.documentElement.scrollWidth <= innerWidth };
+      });
+      eq(info.text, `${copy[lang][0]} ${copy[lang][1]}`, `${lang} ${w} privacy text`);
+      eq(info.strong, copy[lang][1], `${lang} bold sentence`);
+      check(info.bold && info.scroll, `${lang} ${w} bold or scroll`);
+      await s.close();
+    }
+  }
+  const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+  check(readme.includes(`${copy.en[0]} **${copy.en[1]}**`), "README privacy line");
+  check(!readme.includes("Answers remain in the browser"), "old README sentence");
 });
 
 // ---------- run ----------

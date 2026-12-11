@@ -180,16 +180,12 @@ const path = d => ["path", { d }];
 const circle = (cx, cy, r, filled) => ["circle", filled ? { cx, cy, r, fill: "currentColor" } : { cx, cy, r }];
 const rect = (x, y, width, height, rx) => ["rect", { x, y, width, height, rx }];
 
-// Header marks are set in type, not drawn strokes and not logo files. The "1" keeps its own color.
+// Header marks are set in type, in the link's own color, not drawn strokes and not logo files.
 function headerGlyph(key) {
   const glyph = node("span", "glyph");
   glyph.setAttribute("aria-hidden", "true");
   const mark = node("span", "glyph-mark");
-  if (key === "oneka" || key === "panel") {
-    mark.append(node("span", `glyph-accent glyph-accent-${key === "oneka" ? "blue" : "red"}`, "1"), document.createTextNode("KA"));
-  } else {
-    mark.textContent = key === "cdi" ? "CDI" : "WebSM";
-  }
+  mark.textContent = key === "cdi" ? "CDI" : key === "websm" ? "WebSM" : "1KA";
   glyph.append(mark);
   if (key === "panel") glyph.append(node("span", "glyph-sub", "PANEL"));
   if (key === "websm") glyph.append(node("span", "glyph-sub", state.language === "sl" ? "KNJIGA" : "BOOK"));
@@ -337,7 +333,9 @@ function createFooter() {
   linkify(credit, ui("credit"));
   const manual = manualLink();
   manual.classList.add("footer-manual");
-  footer.append(disclaimer, credit, manual, node("p", "", ui("licenses")));
+  const privacy = node("p", "privacy");
+  privacy.append(document.createTextNode(`${ui("privacy")} `), node("strong", "", ui("privacyStrong")));
+  footer.append(disclaimer, credit, privacy, manual, node("p", "", ui("licenses")));
 }
 
 function settingValue(specimen, setting, text) {

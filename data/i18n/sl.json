@@ -43,7 +43,9 @@
     },
     "disclaimer": "Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite [1KA](https://www.1ka.si) ali [1KA Arnes](https://1ka.arnes.si).",
     "credit": "Elementi, kot so izvedeni v orodju [1KA](https://www.1ka.si), razvitem na [Univerzi v Ljubljani](https://www.uni-lj.si/), [Fakulteti za družbene vede](https://www.fdv.uni-lj.si/), [Centru za družboslovno informatiko](https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko).",
-    "licenses": "Koda: MIT. Besedilo: CC BY 4.0. Pisave: Fraunces, Source Sans 3 in Space Grotesk, SIL OFL 1.1."
+    "licenses": "Koda: MIT. Besedilo: CC BY 4.0. Pisave: Fraunces, Source Sans 3 in Space Grotesk, SIL OFL 1.1.",
+    "privacy": "Odgovori ostanejo le na tej strani in izginejo, ko jo zaprete.",
+    "privacyStrong": "Nič se ne shrani ali pošlje, piškotkov ne uporabljamo."
   },
   "spec": {
     "intro": {

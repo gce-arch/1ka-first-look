@@ -1,6 +1,6 @@
 # 1KA First Look / 1KA na prvi pogled
 
-An unofficial, static bilingual showcase of seven 1KA elements. The examples form a fictional survey about a slow morning. Answers remain in the browser and are neither saved nor sent.
+An unofficial, static bilingual showcase of seven 1KA elements. The examples form a fictional survey about a slow morning. Your answers stay on this page only and are gone when you close it. **Nothing is saved or sent, and no cookies are used.**
 
 ## Run locally
 

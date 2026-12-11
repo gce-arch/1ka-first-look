@@ -19,16 +19,15 @@ a{color:var(--glow-soft);text-decoration-thickness:1px;text-underline-offset:.2e
 header{display:flex;align-items:center;gap:16px;padding:12px clamp(16px,5vw,80px);max-width:1600px;margin:auto}
 .brand{display:inline-flex;align-items:center;min-height:44px;font:400 clamp(20px,2vw,25px)/1.1 Fraunces,Georgia,serif;color:var(--ink-hi);text-decoration:none;letter-spacing:-.02em;margin-right:auto}
 .header-links{display:flex;position:relative}
-.header-link{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;color:var(--ink)}
+.header-link{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;color:var(--ink);text-decoration:none}
+.header-link:hover,.header-link:focus,.header-link:focus-visible,.header-link:active,.header-link:visited{text-decoration:none}
 .header-link svg,#index svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .header-link svg{width:20px;height:20px}
-.header-link .glyph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;max-width:42px;line-height:1;font-weight:700;letter-spacing:-.04em;font-size:13px;text-align:center;pointer-events:none}
-.header-link .glyph-mark,.header-link .glyph-sub{white-space:nowrap}
-.header-link .glyph-sub{font-size:8px;font-weight:700;letter-spacing:.02em;line-height:1}
-.header-link .glyph-accent-blue{color:#4DA3FF}
-.header-link .glyph-accent-red{color:#FF5C6C}
-.link-websm .glyph-mark{font-size:11px;letter-spacing:-.05em}
-.link-panel .glyph-mark{font-size:12px}
+.header-link .glyph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;max-width:42px;line-height:1;font-weight:400;letter-spacing:-.02em;font-size:12px;text-align:center;pointer-events:none}
+.header-link .glyph-mark,.header-link .glyph-sub{white-space:nowrap;font-weight:400;opacity:.85}
+.header-link .glyph-sub{font-size:8px;letter-spacing:.02em;line-height:1}
+.link-websm .glyph-mark{font-size:10px;letter-spacing:-.03em}
+.link-panel .glyph-mark{font-size:11px}
 .header-link:hover,.header-link:focus-visible{background:var(--stage-2)}
 .tip{position:absolute;z-index:10;width:max-content;max-width:min(340px,calc(100vw - 32px));background:var(--stage-2);border:1px solid var(--stage-border);border-radius:8px;padding:6px 12px;color:var(--ink-hi);font-size:14px;line-height:1.3;font-weight:400;white-space:normal;opacity:0;pointer-events:none;transition:opacity 180ms var(--ease)}
 a:hover>.tip,a:focus-visible>.tip{opacity:1}
