@@ -58,7 +58,7 @@
         {"key": "water", "showWhen": 3, "options": 4, "otherText": true}
       ],
       "settings": [
-        {"key": "operator", "level": "basic", "isDefault": false},
+        {"key": "condition", "level": "basic", "isDefault": false},
         {"key": "showContent", "level": "basic", "isDefault": false},
         {"key": "followUp", "level": "basic", "isDefault": false},
         {"key": "question", "level": "types", "isDefault": false},

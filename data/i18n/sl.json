@@ -54,7 +54,7 @@
       "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Pravilnih odgovorov ni, zato odgovarjajte po svoje.",
       "settings": {
         "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
-        "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "" },
+        "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Izklopljeno" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
         "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "Brez" },
         "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Locked question for editing", "value": "Izklopljeno" }
@@ -74,7 +74,7 @@
           "value": { "vertical": "Navpično", "horizontal": "Vodoravno pod vprašanjem" }
         },
         "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Order answers", "value": "Fiksno" },
-        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Computation of averages", "value": "" },
+        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "Ordinalna" },
         "columns": { "nameSl": "Več stolpcev", "nameEn": "Multiple columns", "value": "Ne" },
         "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "Ne" },
         "results": { "nameSl": "Prikaz rezultatov", "nameEn": "Show results", "value": "Izklopljeno" }
@@ -177,7 +177,7 @@
       },
       "settingsTitle": "Ključne nastavitve 1KA",
       "settings": {
-        "operator": { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], z operatorji AND, AND NOT, OR, OR NOT" },
+        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "Prejšnji odgovor = ali ≠ vrednost; več pogojev združite z AND ali OR" },
         "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "Glede na pogoj · Vedno · Nikoli" },
         "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ pri odgovoru" },
         "question": { "nameSl": "Vprašanje", "nameEn": "Question", "value": "Odgovor na prejšnje vprašanje, npr. Q1 = [1]" },

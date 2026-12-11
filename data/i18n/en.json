@@ -74,7 +74,7 @@
           "value": { "vertical": "Vertical", "horizontal": "Horizontal below question" }
         },
         "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Order answers", "value": "Fixed" },
-        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Computation of averages", "value": "Ordinal" },
+        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "Ordinal" },
         "columns": { "nameSl": "Več stolpcev", "nameEn": "Multiple columns", "value": "No" },
         "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "No" },
         "results": { "nameSl": "Prikaz rezultatov", "nameEn": "Show results", "value": "Off" }
@@ -177,7 +177,7 @@
       },
       "settingsTitle": "Condition settings",
       "settings": {
-        "operator": { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT" },
+        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "An earlier answer = or ≠ a value; join several with AND or OR" },
         "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "If condition is met · Always · Never" },
         "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" },
         "question": { "nameSl": "Vprašanje", "nameEn": "Question", "value": "Answer to an earlier question, e.g. Q1 = [1]" },

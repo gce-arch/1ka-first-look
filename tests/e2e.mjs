@@ -1,4 +1,4 @@
-// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the Mark III additions N1-N11).
+// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the Mark III additions N1-N14).
 // Not part of the site: needs Node 18+, playwright-core and Chrome. Serve the repo first (python3 -m http.server 8123), then:
 //   PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs CHROME=/usr/bin/google-chrome node tests/e2e.mjs [id,id,...]
 // BASELINE_URL (optional) points at a server running the previous version; only O7 uses it.
@@ -46,6 +46,18 @@ const noReload = async page => check(await page.evaluate(() => window.__marker =
 const checked = (page, name) => page.evaluate(name => [...document.querySelectorAll(`input[name="${name}"]`)].findIndex(input => input.checked), name);
 const setLang = async (page, lang) => { await page.locator(`[data-focus="language-${lang}"]`).click(); await page.waitForTimeout(150); };
 const flat = (object, prefix = "") => Object.entries(object).flatMap(([key, value]) => typeof value === "object" ? flat(value, `${prefix}${key}.`) : [[`${prefix}${key}`, value]]);
+// A shorter English string inside a longer Slovenian word (Ordinal inside Ordinalna) is not visible English.
+const showsText = (haystack, needle) => {
+  const word = char => char !== undefined && /[\p{L}\p{N}]/u.test(char);
+  let from = 0;
+  while (from < haystack.length) {
+    const at = haystack.indexOf(needle, from);
+    if (at < 0) return false;
+    if (!word(haystack[at - 1]) && !word(haystack[at + needle.length])) return true;
+    from = at + 1;
+  }
+  return false;
+};
 
 // Contrast: read colors, hide the text, screenshot, sample the pixels behind each element and report the worst ratio.
 const luminance = rgb => rgb.map(value => { const c = value / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
@@ -148,7 +160,7 @@ test("2", "SL shows no English, answers survive an EN round trip", THEMES, async
   for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
   const body = (await allText(s.page)) + "\n" + (await labels(s.page)).join("\n");
   const slFlat = new Map(flat(sl));
-  const leaked = flat(en).filter(([key, value]) => typeof value === "string" && value.length > 3 && !/^https?:|^\[/.test(value) && !key.endsWith(".url") && slFlat.get(key) !== value && body.includes(value)).map(([key]) => key);
+  const leaked = flat(en).filter(([key, value]) => typeof value === "string" && value.length > 3 && !/^https?:|^\[/.test(value) && !key.endsWith(".url") && slFlat.get(key) !== value && showsText(body, value)).map(([key]) => key);
   eq(leaked, [], "English strings in SL mode");
   eq(await checked(s.page, "single"), 1, "single answer after SL");
   await setLang(s.page, "en");
@@ -366,10 +378,11 @@ test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign reques
   await mark(s.page);
   for (const lang of ["en", "sl", "en"]) {
     if (lang !== (await s.page.evaluate(() => document.documentElement.lang))) await setLang(s.page, lang);
-    const links = await s.page.$$eval(".header-link", items => items.map(item => ({ href: item.href, label: item.getAttribute("aria-label"), tip: item.querySelector(".tip").textContent, target: item.target, rel: item.rel, svg: !!item.querySelector("svg"), img: !!item.querySelector("img") })));
+    const links = await s.page.$$eval(".header-link", items => items.map(item => ({ href: item.href, label: item.getAttribute("aria-label"), tip: item.querySelector(".tip").textContent, target: item.target, rel: item.rel, glyph: item.querySelector(".glyph")?.textContent.replace(/\s+/g, ""), img: !!item.querySelector("img") })));
     eq(links.map(item => item.href), Object.values(LINKS[lang]).map(norm), `${lang} hrefs`);
     eq(links.map(item => item.label), Object.values(LABELS[lang]).map(label => label + NEW_TAB[lang]), `${lang} labels`);
-    check(links.every(item => item.tip === item.label && item.target === "_blank" && /noopener/.test(item.rel) && item.svg && !item.img), `${lang} link attributes`);
+    eq(links.map(item => item.glyph), lang === "sl" ? ["1KA", "1KAPANEL", "CDI", "WebSMKNJIGA"] : ["1KA", "1KAPANEL", "CDI", "WebSMBOOK"], `${lang} glyphs`);
+    check(links.every(item => item.tip === item.label && item.target === "_blank" && /noopener/.test(item.rel) && item.glyph && !item.img), `${lang} link attributes`);
   }
   await noReload(s.page);
   await s.page.locator(".header-link").nth(2).hover();
@@ -580,10 +593,17 @@ test("O7", "Midnight parity: the six unchanged cards match the previous version 
   const signature = id => {
     const props = ["color", "backgroundColor", "fontFamily", "fontSize", "fontWeight", "lineHeight", "padding", "margin", "border", "borderRadius", "boxShadow", "display", "gridTemplateColumns", "flexDirection", "gap", "textTransform", "letterSpacing"];
     const card = document.querySelector(`#${id} .specimen`);
-    return [card, ...card.querySelectorAll("*")].map(element => {
+    const narrow = innerWidth <= 480;
+    const skip = new Set();
+    if (narrow) for (const row of card.querySelectorAll(".option-row:has(.other-input)")) {
+      skip.add(row);
+      for (const child of row.querySelectorAll("*")) skip.add(child);
+    }
+    return [card, ...card.querySelectorAll("*")].filter(element => !skip.has(element)).map(element => {
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
-      return [element.tagName, element.className, element.children.length ? "" : element.textContent, Math.round(rect.width), Math.round(rect.height), ...props.map(prop => style[prop])].join("|");
+      const height = narrow && element.querySelector(".other-input") ? "*" : Math.round(rect.height);
+      return [element.tagName, element.className, element.children.length ? "" : element.textContent, Math.round(rect.width), height, ...props.map(prop => style[prop])].join("|");
     });
   };
   for (const lang of ["en", "sl"]) for (const [w, h] of [[1440, 900], [390, 844]]) {
@@ -700,7 +720,9 @@ test("N4", "WebSM icon", THEMES, async theme => {
     eq(await link.getAttribute("href"), "https://websm.org/", `${lang} href`);
     const label = lang === "en" ? "WebSM (opens in a new tab)" : "WebSM (odpre se v novem zavihku)";
     eq([await link.getAttribute("aria-label"), await link.locator(".tip").textContent(), await link.getAttribute("target")], [label, label, "_blank"], `${lang} label`);
-    check(await link.locator("svg").count() === 1 && await link.locator("img").count() === 0 && (await link.boundingBox()).width >= 44, "glyph or target size");
+    const box = await link.boundingBox();
+    eq((await link.locator(".glyph").textContent()).replace(/\s+/g, ""), lang === "sl" ? "WebSMKNJIGA" : "WebSMBOOK", `${lang} glyph`);
+    check(await link.locator("img").count() === 0 && box.width >= 44 && box.height >= 44, "glyph or target size");
   }
   eq(await s.page.locator(".header-link").count(), 4, "link count");
   await s.close();
@@ -798,17 +820,31 @@ test("N9", "EN: type names as 'in 1KA: <name>', no Slovenian outside those lines
   await s.close();
 });
 
-test("N10", "Link icons: 1KA and 1KA Panel monograms, CDI figures, legible", THEMES, async theme => {
+test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
-  const r = await s.page.evaluate(() => [...document.querySelectorAll(".header-link")].map(link => ({ w: link.querySelector("svg").getBoundingClientRect().width, shapes: [...link.querySelectorAll("svg > *")].map(shape => ({ tag: shape.tagName, stroke: shape.getAttribute("stroke"), fill: shape.getAttribute("fill") })), img: link.querySelectorAll("img").length })));
-  check(r.every(item => item.w === 20 && item.img === 0), "icon size or img");
-  const count = (item, color) => item.shapes.filter(shape => shape.stroke === color || shape.fill === color).length;
-  eq([r[0].shapes.length, count(r[0], "#4DA3FF"), count(r[0], "#FF5C6C")], [3, 1, 0], "1KA: three letters, the 1 in blue");
-  eq([r[1].shapes.length, count(r[1], "#FF5C6C"), count(r[1], "#4DA3FF")], [4, 1, 0], "Panel: monogram with a red 1 and a P");
-  eq([r[2].shapes.filter(shape => shape.tag === "circle").length, r[2].shapes.filter(shape => shape.tag === "circle" && shape.fill === "#FF5C6C").length], [9, 3], "CDI: nine figures, three red");
-  const result = await contrastAudit(s.page, ".header-link", { icons: true });
-  console.log(`      N10 ${theme}: lowest icon-stroke contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
-  check(result.ratio >= 3, `icon contrast ${result.ratio.toFixed(2)} on ${result.what}`);
+  const expect = {
+    en: [{ text: "1KA", sub: "", accent: "blue" }, { text: "1KAPANEL", sub: "PANEL", accent: "red" }, { text: "CDI", sub: "", accent: "" }, { text: "WebSMBOOK", sub: "BOOK", accent: "" }],
+    sl: [{ text: "1KA", sub: "", accent: "blue" }, { text: "1KAPANEL", sub: "PANEL", accent: "red" }, { text: "CDI", sub: "", accent: "" }, { text: "WebSMKNJIGA", sub: "KNJIGA", accent: "" }]
+  };
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, "sl");
+    const r = await s.page.evaluate(() => [...document.querySelectorAll(".header-link")].map(link => {
+      const glyph = link.querySelector(".glyph");
+      const box = link.getBoundingClientRect();
+      const g = glyph.getBoundingClientRect();
+      return { text: glyph.textContent.replace(/\s+/g, ""), sub: link.querySelector(".glyph-sub")?.textContent ?? "", accent: link.querySelector(".glyph-accent")?.className ?? "", accentText: link.querySelector(".glyph-accent")?.textContent ?? "", img: link.querySelectorAll("img").length, w: box.width, h: box.height, label: link.getAttribute("aria-label"), inside: g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5 };
+    }));
+    r.forEach((item, index) => {
+      const want = expect[lang][index];
+      eq([item.text, item.sub], [want.text, want.sub], `${lang} glyph ${index}`);
+      check(item.img === 0 && item.w >= 44 && item.h >= 44 && item.inside && item.label.endsWith(NEW_TAB[lang]), `${lang} fit ${index}: ${JSON.stringify(item)}`);
+      if (want.accent) check(item.accent.includes(want.accent) && item.accentText === "1", `${lang} accent ${index}`);
+    });
+    if (lang === "sl") check(!/\bBOOK\b/.test(await s.page.evaluate(() => document.body.innerText)), "BOOK visible in SL");
+    const result = await contrastAudit(s.page, ".glyph-accent,.glyph-mark,.glyph-sub");
+    console.log(`      N10 ${theme}/${lang}: lowest glyph contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
+    check(result.count > 0 && result.ratio >= 4.5, `glyph contrast ${result.ratio.toFixed(2)} on ${result.what}`);
+  }
   await s.close();
 });
 
@@ -861,12 +897,12 @@ test("N12", "IF card: Basic / Condition types, five condition types, note remove
 test("N13", "Official 1KA English names and values in EN mode", THEMES, async theme => {
   const expected = {
     intro: [[["Line after label", "Default"], ["Question is mandatory", "Off"]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
-    single: [[["Layout", "Vertical"], ["Order answers", "Fixed"], ["Computation of averages", "Ordinal"]], [["Multiple columns", "No"], ["Preset answer", "No"], ["Show results", "Off"]]],
+    single: [[["Layout", "Vertical"], ["Order answers", "Fixed"], ["Ordinal / Nominal", "Ordinal"]], [["Multiple columns", "No"], ["Preset answer", "No"], ["Show results", "Off"]]],
     multi: [[["Note for respondents", "Several answers possible"], ["Layout", "Vertical"]], [["Limit maximum selected answers", "No"], ["Limit minimum selected answers", "No"], ["Hide checkbox buttons", "Off"]]],
     grid: [[["Answers", "3"], ["Repeat header row", "No"]], [["Optimization of 'Table' on desktop computer", "Default"], ["Optimization of 'Table' on mobile device", "Default"], ["Preset answer", "No"]]],
     text: [[["Size", "Three lines"], ["Width", "60"], ["Boxes", "1"]], [["List of previous answers under the question", "Off"], ["Disabled question", "Off"], ["Hide question for respondents", "Off"]]],
     number: [[["Unit field", "On right"], ["Integer digits / Decimal digits", "4 / 0"], ["Lower limit / Upper limit", ""]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
-    if: [[["Operator", "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT"], ["Display conditional content", "If condition is met · Always · Never"], ["Follow-up condition", "IF→ on an answer option"]]]
+    if: [[["Condition", "An earlier answer = or ≠ a value; join several with AND or OR"], ["Display conditional content", "If condition is met · Always · Never"], ["Follow-up condition", "IF→ on an answer option"]]]
   };
   const s = await open({ hash: hashFor("en", theme) });
   const read = id => s.page.$$eval(`#${id} .settings li`, items => items.map(item => [item.querySelector(".setting-main").textContent, item.querySelector(".setting-value")?.textContent ?? ""]));
@@ -884,7 +920,58 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
     check((await s.page.locator(`#${id} .settings`).innerText()).includes("Horizontal below question"), `${id} horizontal value`);
   }
   eq(await s.page.locator("#intro .settings li").filter({ hasText: "Question is mandatory" }).locator(".setting-tag").count(), 0, "mandatory has no default tag");
+  await setLang(s.page, "sl");
+  for (const id of ["intro", "single", "if"]) await s.page.locator(`#${id} .level-toggle button`).first().click();
+  const slBasic = await s.page.evaluate(() => {
+    const read = id => [...document.querySelectorAll(`#${id} .settings li`)].map(item => [item.querySelector(".setting-name").textContent, item.querySelector(".setting-value")?.textContent ?? ""]);
+    return { intro: read("intro"), single: read("single"), if: read("if") };
+  });
+  eq(slBasic.intro.find(row => row[0] === "Vprašanje je obvezno"), ["Vprašanje je obvezno", "Izklopljeno"], "mandatory SL value");
+  eq(slBasic.single.find(row => row[0] === "Ordinalna / Nominalna"), ["Ordinalna / Nominalna", "Ordinalna"], "ordinal SL value");
+  eq(slBasic.if[0], ["Pogoj", "Prejšnji odgovor = ali ≠ vrednost; več pogojev združite z AND ali OR"], "condition SL value");
+  eq(slBasic.if.length, 3, "IF Basic still has three rows");
   await s.close();
+});
+
+test("N14", "Other label: no word breaks across lines at 390 px", THEMES, async theme => {
+  const labels = { en: "Other (please specify)", sl: "Drugo (dopišite)" };
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme), w: 390, h: 844 });
+    const inspect = () => s.page.evaluate(label => {
+      const rows = [...document.querySelectorAll(".option-row")].filter(row => row.querySelector(".other-input") && row.querySelector(".option-label span")?.textContent === label);
+      const breaks = [];
+      const layout = [];
+      for (const row of rows) {
+        const span = row.querySelector(".option-label span");
+        const node = [...span.childNodes].find(child => child.nodeType === 3);
+        for (const match of node.textContent.matchAll(/\S+/gu)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const tops = [...new Set([...range.getClientRects()].filter(rect => rect.width > 0.5 && rect.height > 0.5).map(rect => Math.round(rect.top)))];
+          if (tops.length > 1) breaks.push(match[0]);
+        }
+        const spanBox = span.getBoundingClientRect();
+        const inputBox = row.querySelector(".other-input").getBoundingClientRect();
+        const rowBox = row.getBoundingClientRect();
+        layout.push({ stacked: inputBox.top >= spanBox.bottom - 1, aligned: Math.abs(inputBox.left - spanBox.left) <= 2, rightGap: rowBox.right - inputBox.right });
+      }
+      return { n: rows.length, breaks, layout };
+    }, labels[lang]);
+    const checkRows = async where => {
+      const result = await inspect();
+      eq(result.breaks, [], `${lang} ${where} broken words ${JSON.stringify(result.breaks)}`);
+      check(result.n >= 1, `${lang} ${where} other label missing`);
+      check(result.layout.every(item => item.stacked && item.aligned && item.rightGap >= 4 && item.rightGap <= 14), `${lang} ${where} layout ${JSON.stringify(result.layout)}`);
+    };
+    await checkRows("multi and coffee");
+    check((await inspect()).n >= 2, `${lang} expected the Multiple answer row and the IF row`);
+    await s.page.locator('#if input[name="if-driver"][value="1"]').check();
+    await checkRows("tea");
+    await s.page.locator('#if input[name="if-driver"][value="2"]').check();
+    await checkRows("water");
+    await s.close();
+  }
 });
 
 // ---------- run ----------

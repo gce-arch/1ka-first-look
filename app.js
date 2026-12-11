@@ -180,30 +180,21 @@ const path = d => ["path", { d }];
 const circle = (cx, cy, r, filled) => ["circle", filled ? { cx, cy, r, fill: "currentColor" } : { cx, cy, r }];
 const rect = (x, y, width, height, rx) => ["rect", { x, y, width, height, rx }];
 
-// Monogram "1KA" drawn as strokes (no font, no traced shapes). `top`/`bottom` set the letter height; the "1" gets its own color.
-const BLUE = "#4DA3FF";
-const RED = "#FF5C6C";
-const mono = (top, bottom, color) => {
-  const mid = (top + bottom) / 2;
-  return [
-    ["path", { d: `M2.8 ${top + 2.6}L5.4 ${top}V${bottom}`, stroke: color }],
-    path(`M8.6 ${top}V${bottom}M12.8 ${top}L8.8 ${mid}L13 ${bottom}`),
-    path(`M15.2 ${bottom}L18.2 ${top}L21.2 ${bottom}M16.4 ${bottom - 3.4}h3.6`)
-  ];
-};
-// A tiny figure: round head over a shoulder arc, centered on cx,cy
-const figure = (cx, cy, color) => [
-  ["circle", { cx, cy: cy - 1.7, r: 1.15, fill: color, stroke: "none" }],
-  ["path", { d: `M${cx - 1.9} ${cy + 2.3}a1.9 1.9 0 0 1 3.8 0`, stroke: color, "stroke-width": 1.4 }]
-];
-const CDI_RED = new Set(["1,0", "0,2", "2,1"]);
-
-const LINK_GLYPHS = {
-  oneka: mono(6, 18, BLUE),
-  panel: [...mono(3, 14.5, RED), ["path", { d: "M17.6 22v-5.2h1.5a1.5 1.5 0 0 1 0 3.1h-1.5", "stroke-width": 1.2 }]],
-  cdi: [0, 1, 2].flatMap(row => [0, 1, 2].flatMap(col => figure(4.6 + col * 7.4, 4.6 + row * 7.4, CDI_RED.has(`${col},${row}`) ? RED : "currentColor"))),
-  websm: [circle(12, 12, 8.6), path("M6.6 9.2l2 6.4 3.4-5 3.4 5 2-6.4")]
-};
+// Header marks are set in type, not drawn strokes and not logo files. The "1" keeps its own color.
+function headerGlyph(key) {
+  const glyph = node("span", "glyph");
+  glyph.setAttribute("aria-hidden", "true");
+  const mark = node("span", "glyph-mark");
+  if (key === "oneka" || key === "panel") {
+    mark.append(node("span", `glyph-accent glyph-accent-${key === "oneka" ? "blue" : "red"}`, "1"), document.createTextNode("KA"));
+  } else {
+    mark.textContent = key === "cdi" ? "CDI" : "WebSM";
+  }
+  glyph.append(mark);
+  if (key === "panel") glyph.append(node("span", "glyph-sub", "PANEL"));
+  if (key === "websm") glyph.append(node("span", "glyph-sub", state.language === "sl" ? "KNJIGA" : "BOOK"));
+  return glyph;
+}
 
 // Original flag-inspired backgrounds for the language buttons, drawn on a 60x44 canvas that stretches to the button
 const FLAGS = {
@@ -264,7 +255,7 @@ function createHeader() {
     link.setAttribute("aria-label", label);
     const tip = node("span", "tip", label);
     tip.setAttribute("aria-hidden", "true");
-    link.append(svg(LINK_GLYPHS[key]), tip);
+    link.append(headerGlyph(key), tip);
     links.append(link);
   }
   header.append(brand, languages, themes, links);
