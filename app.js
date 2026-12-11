@@ -110,13 +110,25 @@ function loadOmega() {
   document.body.append(script);
 }
 
+function themeControlLabel() {
+  return `${ui("theme")}: ${ui(state.theme)}`;
+}
+
+function paintThemeButton(button = document.querySelector(".theme-toggle")) {
+  if (!button) return;
+  const label = themeControlLabel();
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(state.theme === "omega"));
+  const tip = button.querySelector(".tip");
+  if (tip) tip.textContent = label;
+}
+
 function setTheme(theme, animate = true) {
   if (state.theme === theme) return;
   state.theme = theme;
   setHash(parseHash()?.room || "");
   refreshLinks();
-  const group = document.querySelector(".theme-toggle");
-  if (group) updateToggle(group, theme, "theme");
+  paintThemeButton();
   const apply = () => {
     if (theme === "omega") document.documentElement.dataset.theme = "omega";
     else delete document.documentElement.dataset.theme;
@@ -209,6 +221,26 @@ const FLAGS = {
 };
 const FLAG_CODES = { en: "US", sl: "SI" };
 
+// A small original hint, not the Slovenian coat of arms: blue shield, white three-peak outline, thin red edge.
+function slShield() {
+  const mark = svg([
+    ["path", { d: "M1.7 1.8h12.6V10c0 3.2-2.5 5.4-6.3 6.4-3.8-1-6.3-3.2-6.3-6.4Z", fill: "#2456C8", stroke: "#E0364C", "stroke-width": "1.35", "stroke-linejoin": "round" }],
+    ["path", { d: "M3.3 11.5 5.6 6.7 7.4 9.4 8 4.6 8.6 9.4 10.4 6.7 12.7 11.5", fill: "none", stroke: "#FFFFFF", "stroke-width": "1.55", "stroke-linecap": "round", "stroke-linejoin": "round" }]
+  ], "0 0 16 18");
+  mark.classList.add("shield");
+  return mark;
+}
+
+// Original half-filled circle: the left half is filled, the rest is the ring. currentColor follows the button.
+function themeGlyph() {
+  const mark = svg([
+    ["circle", { cx: "12", cy: "12", r: "7.5", fill: "none", stroke: "currentColor", "stroke-width": "1.6" }],
+    ["path", { d: "M12 4.5A7.5 7.5 0 0 0 12 19.5Z", fill: "currentColor" }]
+  ]);
+  mark.classList.add("theme-glyph");
+  return mark;
+}
+
 const ROOM_ICONS = {
   intro: [path("M5 5h14M5 9h14M5 13h9"), path("M4 19h16")],
   single: [circle(12, 12, 8), circle(12, 12, 2.6, true)],
@@ -241,16 +273,16 @@ function createHeader() {
     sub.setAttribute("aria-hidden", "true");
     face.append(node("span", "lang-code", button.textContent), sub);
     button.replaceChildren(flag, face);
+    if (code === "sl") button.append(slShield());
   }
-  const themes = toggle(ui("theme"), [["omega", ui("omega")], ["midnight", ui("midnight")]], state.theme, value => setTheme(value), "theme");
-  themes.classList.add("theme-toggle");
   languages.classList.add("language-toggle");
-  const themeLabel = node("span", "theme-label", ui("theme"));
-  themeLabel.id = "theme-label";
-  themes.removeAttribute("aria-label");
-  themes.setAttribute("aria-labelledby", themeLabel.id);
-  const themeSwitch = node("div", "theme-switch");
-  themeSwitch.append(themeLabel, themes);
+  const themeButton = focusKey(node("button", "theme-toggle"), "theme");
+  themeButton.type = "button";
+  const themeTip = node("span", "tip", "");
+  themeTip.setAttribute("aria-hidden", "true");
+  themeButton.append(themeGlyph(), themeTip);
+  paintThemeButton(themeButton);
+  themeButton.addEventListener("click", () => setTheme(state.theme === "omega" ? "midnight" : "omega"));
   const links = node("div", "header-links");
   for (const key of ["oneka", "panel", "cdi", "websm"]) {
     const label = `${ui(`link.${key}.label`)}${ui("newTab")}`;
@@ -264,7 +296,7 @@ function createHeader() {
     link.append(headerGlyph(key), tip);
     links.append(link);
   }
-  header.append(brand, languages, themeSwitch, links);
+  header.append(brand, languages, themeButton, links);
 }
 
 function createHero() {
@@ -388,10 +420,10 @@ function refreshSettings(id) {
   if (body) fillSettings(body, data.specimens.find(item => item.id === id));
 }
 
-function manualLink() {
+function manualLink(url = ui("manual.url")) {
   const label = ui("manual.label");
   const link = node("a", "", label);
-  link.href = ui("manual.url");
+  link.href = url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.setAttribute("aria-label", `${label}${ui("newTab")}`);
@@ -420,7 +452,7 @@ function createInfo(specimen) {
   level.classList.add("level-toggle");
   info.append(level, body);
   fillSettings(body, specimen);
-  info.append(manualLink());
+  info.append(manualLink(specimen.id === "if" ? ui("manual.conditions") : ui("manual.url")));
   return info;
 }
 

@@ -25,7 +25,7 @@
     "numberHint": "Uporabite največ 4 cela mesta in brez decimalnih mest.",
     "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
     "newTab": " (odpre se v novem zavihku)",
-    "manual": { "label": "Več v uradnem priročniku 1KA", "url": "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj" },
+    "manual": { "label": "Več v uradnem priročniku 1KA", "url": "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", "conditions": "https://www.1ka.si/d/pomoc/vodic-za-uporabnike/urejanje/vprasalnik/pogoji" },
     "settingsLevel": "Raven nastavitev",
     "basic": "Osnovno",
     "advanced": "Napredno",

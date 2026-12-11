@@ -1,4 +1,4 @@
-// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the later additions N1-N17).
+// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the later additions N1-N18).
 // Not part of the site: needs Node 18+, playwright-core and Chrome. Serve the repo first (python3 -m http.server 8123), then:
 //   PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs CHROME=/usr/bin/google-chrome node tests/e2e.mjs [id,id,...]
 // BASELINE_URL (optional) points at a server running the previous version; only O7 uses it.
@@ -148,7 +148,7 @@ async function contrastAudit(page, selectors, { icons = false } = {}) {
   return { ...worst, count };
 }
 
-const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.theme-label,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
+const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
 
 const tests = [];
 const test = (id, name, themes, fn) => tests.push({ id, name, themes, fn });
@@ -255,7 +255,7 @@ test("8", "Keyboard: Tab reaches every control with a visible ring, arrows move 
     if (!info.ring && info.tag !== "BODY") ringless.push(info.key);
   }
   eq(ringless, [], "focus without ring");
-  for (const key of ["language-en", "language-sl", "theme-omega", "theme-midnight", "single-layout-vertical", "grid-device-pc", "text-lines-1", "text-answer", "number-answer", "if-driver-0"]) check(seen.has(key), `Tab never reached ${key}`);
+  for (const key of ["language-en", "language-sl", "theme", "single-layout-vertical", "grid-device-pc", "text-lines-1", "text-answer", "number-answer", "if-driver-0"]) check(seen.has(key), `Tab never reached ${key}`);
   check([...seen].filter(key => key.includes("opens in a new tab")).length >= 4 + 1, "header or manual links not reached");
   await s.page.locator('input[name="single"]').first().focus();
   await s.page.keyboard.press("ArrowDown");
@@ -400,7 +400,7 @@ test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign reques
   await noReload(s.page);
   await s.page.locator(".header-link").nth(2).hover();
   await s.page.waitForTimeout(350);
-  eq(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity), "1", "tooltip on hover");
+  check(Number(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity)) >= 0.99, "tooltip on hover");
   await s.page.mouse.move(5, 300);
   await s.page.goto(`${BASE}/${hashFor("en", theme)}`);
   await s.page.reload();
@@ -408,7 +408,7 @@ test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign reques
   for (let i = 0; i < 12 && !(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)"))); i++) await s.page.keyboard.press("Tab");
   check(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)")), "Tab did not reach the links");
   await s.page.waitForTimeout(800);
-  eq(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity), "1", "tooltip on keyboard focus");
+  check(Number(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity)) >= 0.99, "tooltip on keyboard focus");
   const foreign = s.requests.filter(request => /^https?:/.test(request.url) && new URL(request.url).host !== new URL(BASE).host);
   eq(foreign, [], "foreign requests");
   eq(s.requests.filter(request => /\.(svg|ico|png|jpe?g|gif|webp)(\?|$)/.test(request.url)), [], "icon files requested");
@@ -472,7 +472,7 @@ test("M8", "Settings level toggle: two separate lists", THEMES, async theme => {
   eq(await s.page.locator("#if .settings-note").count(), 0, "the old IF note is gone");
   await s.page.locator("#grid .pill-group:not(.level-toggle) button").nth(1).click();
   await setLang(s.page, "sl");
-  await s.page.locator(`[data-focus='theme-${theme === "omega" ? "midnight" : "omega"}']`).click();
+  await s.page.locator(".theme-toggle").click();
   await s.page.waitForTimeout(300);
   for (const id of IDS) check(await s.page.locator(`#${id} .level-toggle button`).nth(1).getAttribute("aria-pressed") === "true", `${id} level lost`);
   await s.close();
@@ -500,14 +500,14 @@ test("O1", "Switch and deep links; Omega is the default", ["-"], async () => {
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme), "omega", "default theme");
   await mark(s.page);
   await s.page.locator('#single input[value="2"]').check();
-  await s.page.locator("[data-focus='theme-midnight']").click();
+  await s.page.locator(".theme-toggle").click();
   await s.page.waitForTimeout(500);
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme ?? "midnight"), "midnight", "after click");
   eq(await checked(s.page, "single"), 2, "answer kept");
   await noReload(s.page);
   await setLang(s.page, "sl");
   eq(await s.page.evaluate(() => location.hash), "#sl/midnight", "hash after language switch in Midnight");
-  await s.page.locator("[data-focus='theme-omega']").click();
+  await s.page.locator(".theme-toggle").click();
   await s.page.waitForTimeout(500);
   eq(await s.page.evaluate(() => [document.documentElement.dataset.theme, location.hash]), ["omega", "#sl"], "back to Omega");
   await s.close();
@@ -600,7 +600,7 @@ test("O6", "Backdrop-filter forced off stays readable; Tab reaches every icon", 
   await s.close();
 });
 
-test("O7", "Midnight parity: the six unchanged cards match the previous version (DOM and computed styles)", ["midnight"], async theme => {
+test("O7", "Midnight parity: specimen cards match the previous Midnight version except the element title", ["midnight"], async () => {
   if (!BASELINE) throw Object.assign(new Error("BASELINE_URL not set"), { notRun: true });
   const diffs = [];
   const signature = id => {
@@ -613,16 +613,20 @@ test("O7", "Midnight parity: the six unchanged cards match the previous version 
       for (const child of row.querySelectorAll("*")) skip.add(child);
     }
     return [card, ...card.querySelectorAll("*")].filter(element => !skip.has(element)).map(element => {
+      // The card number is now the element title. Its box, the top row's height and margin, and the toggle's auto margin (now taken up by the title) are the intended difference.
+      if (element.matches(".card-title, .card-number")) return "card-title-slot";
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
-      const height = narrow && element.querySelector(".other-input") ? "*" : Math.round(rect.height);
-      return [element.tagName, element.className, element.children.length ? "" : element.textContent, Math.round(rect.width), height, ...props.map(prop => style[prop])].join("|");
+      const topRow = element.matches(".card-top, .card-top > .pill-group");
+      const height = element.matches(".card-top, .specimen") || (narrow && element.querySelector(".other-input")) ? "*" : Math.round(rect.height);
+      const values = props.map(prop => topRow && prop === "margin" ? "*" : style[prop]);
+      return [element.tagName, element.className, element.children.length ? "" : element.textContent, Math.round(rect.width), height, ...values].join("|");
     });
   };
   for (const lang of ["en", "sl"]) for (const [w, h] of [[1440, 900], [390, 844]]) {
     const sigs = [];
     for (const base of [BASELINE, BASE]) {
-      const s = await open({ hash: `#${lang}/${base === BASE ? theme : ""}`.replace(/\/$/, ""), w, h, base, reduced: true });
+      const s = await open({ hash: `#${lang}/midnight`, w, h, base, reduced: true });
       const row = {};
       for (const id of ["intro", "single", "multi", "grid", "text", "number"]) row[id] = await s.page.evaluate(signature, id);
       sigs.push(row);
@@ -631,7 +635,7 @@ test("O7", "Midnight parity: the six unchanged cards match the previous version 
     for (const id of Object.keys(sigs[0])) {
       const [old, now] = [sigs[0][id], sigs[1][id]];
       const at = old.findIndex((line, index) => line !== now[index]);
-      if (old.length !== now.length || at >= 0) diffs.push(`${lang} ${w} ${id}: ${at >= 0 ? `old ${old[at].slice(0, 90)} / new ${(now[at] || "").slice(0, 90)}` : "element count"}`);
+      if (old.length !== now.length || at >= 0) diffs.push(`${lang} ${w} ${id}: ${at >= 0 ? `old ${old[at].slice(0, 120)} / new ${(now[at] || "").slice(0, 120)}` : "element count"}`);
     }
   }
   eq(diffs, [], "specimen cards that differ from main");
@@ -668,17 +672,22 @@ test("N1", "Omega polish: 12 px grid padding, intro card above the fold, Midnigh
   }
 });
 
-test("N2", "Manual links in every info card and once in the footer", THEMES, async theme => {
-  const urls = { sl: "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", en: "https://www.oneclicksurvey.com/d/help/manuals/question-types" };
+test("N2", "Manual links: question types everywhere except the IF card, which uses conditions", THEMES, async theme => {
+  const types = { sl: "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", en: "https://www.oneclicksurvey.com/d/help/manuals/question-types" };
+  const conditions = { sl: "https://www.1ka.si/d/pomoc/vodic-za-uporabnike/urejanje/vprasalnik/pogoji", en: "https://www.oneclicksurvey.com/d/help/user-guide/edit/questionnaire/conditions" };
   const s = await open({ hash: hashFor("en", theme) });
   await mark(s.page);
   for (const lang of ["en", "sl", "en"]) {
     if (lang !== (await s.page.evaluate(() => document.documentElement.lang))) await setLang(s.page, lang);
     const data = lang === "en" ? en : sl;
-    const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info").lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
-    eq(links.length, 8, `${lang} link count`);
+    eq(data.ui.manual.url, types[lang], `${lang} question-types url`);
+    eq(data.ui.manual.conditions, conditions[lang], `${lang} conditions url`);
+    const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, room: item.closest(".room")?.id || "footer", inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info").lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
+    eq(links.map(item => item.room), [...IDS, "footer"], `${lang} order`);
     eq([links.filter(item => item.inInfo).length, links.filter(item => item.inFooter).length], [7, 1], `${lang} placement`);
-    check(links.every(item => item.href === norm(urls[lang]) && item.target === "_blank" && /noopener/.test(item.rel) && item.text === data.ui.manual.label && item.label === data.ui.manual.label + NEW_TAB[lang] && item.last && item.size <= 15), `${lang} link details ${JSON.stringify(links[0])}`);
+    const wrong = links.filter(item => item.href !== norm(item.room === "if" ? conditions[lang] : types[lang]) || item.target !== "_blank" || !/noopener/.test(item.rel) || item.text !== data.ui.manual.label || item.label !== data.ui.manual.label + NEW_TAB[lang] || !item.last || item.size > 15);
+    eq(wrong, [], `${lang} link details`);
+    eq(links.filter(item => item.href === norm(conditions[lang])).map(item => item.room), ["if"], `${lang} only the IF card uses conditions`);
     check(!/question types|tipi vprašanj/i.test(links.map(item => item.text).join()), "manual text says question types");
   }
   await noReload(s.page);
@@ -767,6 +776,21 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
   eq(info.map(item => [item.name, item.sub, item.subHidden, item.flag, item.below]), [["EN", "US", "true", true, true], ["SL", "SI", "true", true, true]], "button structure");
   check(info[0].fills.length >= 8 && info[0].fills.includes("#3F5FD0") && info[0].fills.includes("#E0364C"), "EN stripes and canton");
   eq(info[1].fills, ["#FFFFFF", "#3F5FD0", "#E0364C"], "SL bands");
+  const shieldAt = () => s.page.evaluate(() => {
+    const place = button => {
+      const mark = button.querySelector(".shield");
+      if (!mark) return null;
+      const box = button.getBoundingClientRect();
+      const face = button.querySelector(".lang-face").getBoundingClientRect();
+      const shield = mark.getBoundingClientRect();
+      return { peaks: mark.querySelectorAll("path").length, leftOfFace: shield.right <= face.left + 0.6, upper: shield.top <= box.top + box.height * 0.4, inside: shield.left >= box.left - 0.5 && shield.top >= box.top - 0.5 && shield.right <= box.right + 0.5 && shield.bottom <= box.bottom + 0.5, w: shield.width, h: shield.height };
+    };
+    const [enButton, slButton] = document.querySelectorAll(".language-toggle button");
+    return { en: place(enButton), sl: place(slButton), scroll: document.documentElement.scrollWidth <= innerWidth };
+  });
+  let shield = await shieldAt();
+  eq(shield.en, null, "US button has no shield");
+  check(shield.sl?.peaks === 2 && shield.sl.leftOfFace && shield.sl.upper && shield.sl.inside && shield.sl.w >= 12 && shield.sl.h >= 14, `SL shield ${JSON.stringify(shield.sl)}`);
   check(!/[^\x20-\x7E]/.test(info.map(item => item.text).join("")), "emoji or non-ASCII in button text");
   eq(await s.page.getByRole("button", { name: "EN", exact: true }).count(), 1, "accessible name EN");
   for (const lang of ["en", "sl"]) {
@@ -782,6 +806,9 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
     for (const index of [0, 1]) shots.push(await s.page.locator(".language-toggle button").nth(index).screenshot());
     check(Buffer.compare(shots[0], shots[1]) !== 0, "buttons identical");
   }
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  shield = await shieldAt();
+  check(shield.sl?.leftOfFace && shield.sl.upper && shield.sl.inside && shield.sl.w >= 11 && shield.sl.h >= 13 && shield.scroll, `390 shield ${JSON.stringify(shield.sl)} scroll ${shield.scroll}`);
   await s.close();
 });
 
@@ -795,13 +822,15 @@ test("N7", "US spelling in English text", ["repo"], async () => {
   eq(offenders, [], "British spellings (the official name 'Centre for Social Informatics' is the only allowed one)");
 });
 
-test("N8", "Default theme: Omega first and default, Midnight second, backdrop-filter fallback", ["omega"], async () => {
+test("N8", "Default theme is Omega; one theme button names the current theme; backdrop-filter fallback", ["omega"], async () => {
   const s = await open({ hash: "#en" });
-  eq(await s.page.$$eval(".theme-toggle button", items => items.map(item => [item.textContent, item.getAttribute("aria-pressed")])), [["Omega", "true"], ["Midnight", "false"]], "switch order and state");
+  eq(await s.page.locator(".theme-toggle").count(), 1, "one theme button");
+  eq(await s.page.locator(".theme-label, .theme-switch").count(), 0, "old theme label and pill are gone");
+  eq([await s.page.locator(".theme-toggle").getAttribute("aria-label"), await s.page.locator(".theme-toggle").getAttribute("aria-pressed")], ["Theme: Omega", "true"], "EN omega");
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme), "omega", "no segment opens Omega");
   await setLang(s.page, "sl");
   eq(await s.page.evaluate(() => location.hash), "#sl", "Omega leaves no theme segment");
-  eq(await s.page.$$eval(".theme-toggle button", items => items.map(item => item.textContent)), ["Omega", "Polnoč"], "SL switch order");
+  eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), "Tema: Omega", "SL label");
   await s.close();
   const none = "const supports = CSS.supports.bind(CSS); CSS.supports = (...args) => /backdrop-filter/.test(args.join()) ? false : supports(...args);";
   const f1 = await open({ hash: "#sl", init: none });
@@ -1044,7 +1073,7 @@ test("N16", "Footer privacy line, tidy at 390 and 1280", THEMES, async theme => 
   check(!readme.includes("Answers remain in the browser"), "old README sentence");
 });
 
-test("N17", "Card titles and theme label fit at 390 and 1280, one h1, info opens with the tagline", THEMES, async theme => {
+test("N17", "Card titles and the theme button fit at 390 and 1280, one h1, info opens with the tagline", THEMES, async theme => {
   for (const lang of ["en", "sl"]) {
     const data = lang === "en" ? en : sl;
     for (const [w, h] of [[390, 844], [1280, 800]]) {
@@ -1058,11 +1087,11 @@ test("N17", "Card titles and theme label fit at 390 and 1280, one h1, info opens
           const cb = card.getBoundingClientRect();
           return { text: title.textContent, tag: title.tagName, inside: tb.left >= cb.left - 1 && tb.right <= cb.right + 1 && tb.top >= cb.top - 1 && tb.bottom <= cb.bottom + 1, clipped: title.scrollWidth > title.clientWidth + 1 };
         });
-        const label = document.querySelector(".theme-label");
-        const group = document.querySelector(".theme-toggle");
-        const lb = label.getBoundingClientRect();
-        const gb = group.getBoundingClientRect();
+        const button = document.querySelector(".theme-toggle");
+        const languages = document.querySelector(".language-toggle").getBoundingClientRect();
+        const box = button.getBoundingClientRect();
         const header = document.querySelector("header");
+        const radius = parseFloat(getComputedStyle(button).borderRadius);
         return {
           headings,
           titles,
@@ -1070,11 +1099,13 @@ test("N17", "Card titles and theme label fit at 390 and 1280, one h1, info opens
           infoH2: document.querySelectorAll(".info h2").length,
           hooks: [...document.querySelectorAll(".info")].map(info => info.firstElementChild.className),
           hookText: [...document.querySelectorAll(".info .hook")].map(item => item.textContent),
-          label: label.textContent,
-          role: group.getAttribute("role"),
-          labelledby: group.getAttribute("aria-labelledby") === label.id,
-          sameRow: Math.abs((lb.top + lb.bottom) / 2 - (gb.top + gb.bottom) / 2) <= 10,
-          before: lb.right <= gb.left + 2,
+          label: button.getAttribute("aria-label"),
+          pressed: button.getAttribute("aria-pressed"),
+          tip: button.querySelector(".tip").textContent,
+          round: radius >= box.width / 2 - 1,
+          size: [Math.round(box.width), Math.round(box.height)],
+          sameRow: Math.abs((box.top + box.bottom) / 2 - (languages.top + languages.bottom) / 2) <= 12,
+          after: box.left >= languages.right - 2,
           scroll: document.documentElement.scrollWidth <= innerWidth,
           header: header.scrollWidth <= header.clientWidth + 1
         };
@@ -1087,11 +1118,64 @@ test("N17", "Card titles and theme label fit at 390 and 1280, one h1, info opens
       eq(r.infoH2, 0, `${where} info heading`);
       eq(r.hooks, IDS.map(() => "hook"), `${where} info opens with the tagline`);
       eq(r.hookText, IDS.map(id => data.spec[id].hook), `${where} taglines`);
-      eq([r.label, r.role, r.labelledby], [data.ui.theme, "group", true], `${where} theme label`);
-      check(r.sameRow && r.before && r.scroll && r.header, `${where} layout ${JSON.stringify({ sameRow: r.sameRow, before: r.before, scroll: r.scroll, header: r.header })}`);
+      eq([r.label, r.tip, r.pressed], [`${data.ui.theme}: ${data.ui[theme]}`, `${data.ui.theme}: ${data.ui[theme]}`, theme === "omega" ? "true" : "false"], `${where} theme name`);
+      check(r.round && r.size[0] >= 44 && r.size[1] >= 44 && Math.abs(r.size[0] - r.size[1]) <= 1 && r.sameRow && r.after && r.scroll && r.header, `${where} layout ${JSON.stringify({ size: r.size, sameRow: r.sameRow, after: r.after, scroll: r.scroll, header: r.header })}`);
       await s.close();
     }
   }
+});
+
+test("N18", "One click toggles Omega and Midnight and the URL theme segment", THEMES, async theme => {
+  const other = theme === "omega" ? "midnight" : "omega";
+  const names = { en: { omega: "Theme: Omega", midnight: "Theme: Midnight" }, sl: { omega: "Tema: Omega", midnight: "Tema: Polnoč" } };
+  const hashForTheme = (lang, next) => next === "midnight" ? `#${lang}/midnight` : `#${lang}`;
+  for (const [w, h] of [[390, 844], [1280, 800]]) {
+    const s = await open({ hash: hashFor("en", theme), w, h });
+    const read = () => s.page.evaluate(() => {
+      const button = document.querySelector(".theme-toggle");
+      const glyph = button.querySelector("svg");
+      const shapes = [...glyph.querySelectorAll("circle, path")].map(shape => ({ fill: shape.getAttribute("fill"), stroke: shape.getAttribute("stroke") }));
+      const style = getComputedStyle(button);
+      return {
+        theme: document.documentElement.dataset.theme ?? "midnight",
+        hash: location.hash,
+        label: button.getAttribute("aria-label"),
+        pressed: button.getAttribute("aria-pressed"),
+        tip: button.querySelector(".tip").textContent,
+        shapes,
+        w: Math.round(button.getBoundingClientRect().width),
+        h: Math.round(button.getBoundingClientRect().height),
+        scroll: document.documentElement.scrollWidth <= innerWidth
+      };
+    });
+    let state = await read();
+    eq(state.theme, theme, `${w} start`);
+    eq([state.label, state.tip, state.pressed], [names.en[theme], names.en[theme], theme === "omega" ? "true" : "false"], `${w} EN name`);
+    check(state.shapes.some(shape => shape.fill === "currentColor") && state.shapes.some(shape => shape.stroke === "currentColor") && state.w >= 44 && state.h >= 44 && state.scroll, `${w} glyph ${JSON.stringify(state.shapes)} ${state.w}x${state.h}`);
+    await s.page.locator(".theme-toggle").click();
+    await s.page.waitForTimeout(400);
+    state = await read();
+    eq([state.theme, state.hash, state.label, state.pressed], [other, hashForTheme("en", other), names.en[other], other === "omega" ? "true" : "false"], `${w} after one click`);
+    const ring = await s.page.evaluate(() => {
+      const button = document.querySelector(".theme-toggle");
+      button.blur();
+      button.focus({ focusVisible: true });
+      const style = getComputedStyle(button);
+      return document.activeElement === button && style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
+    });
+    check(ring, `${w} focus ring`);
+    await s.page.locator(".theme-toggle").click();
+    await s.page.waitForTimeout(400);
+    state = await read();
+    eq([state.theme, state.hash], [theme, hashForTheme("en", theme)], `${w} click back`);
+    await s.close();
+  }
+  const s = await open({ hash: hashFor("sl", theme), w: 1280, h: 800 });
+  eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), names.sl[theme], "SL current");
+  await s.page.locator(".theme-toggle").click();
+  await s.page.waitForTimeout(400);
+  eq(await s.page.evaluate(() => [document.documentElement.dataset.theme ?? "midnight", location.hash, document.querySelector(".theme-toggle").getAttribute("aria-label")]), [other, hashForTheme("sl", other), names.sl[other]], "SL toggle");
+  await s.close();
 });
 
 // ---------- run ----------

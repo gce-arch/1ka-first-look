@@ -25,7 +25,7 @@
     "numberHint": "Use at most 4 whole digits and no decimals.",
     "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
     "newTab": " (opens in a new tab)",
-    "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types" },
+    "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types", "conditions": "https://www.oneclicksurvey.com/d/help/user-guide/edit/questionnaire/conditions" },
     "settingsLevel": "Settings level",
     "basic": "Basic",
     "advanced": "Advanced",
