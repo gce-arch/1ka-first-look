@@ -12,6 +12,8 @@ const state = {
   ifFollow: null,
   ifOther: "",
   layouts: { single: "vertical", multi: "vertical" },
+  levels: {},
+  theme: "midnight",
   device: matchMedia("(max-width: 600px)").matches ? "phone" : "pc",
   lines: 3
 };
@@ -19,6 +21,9 @@ const state = {
 let data;
 let locales;
 let observer;
+let roomObserver;
+let currentRoom = "";
+const SVG_NS = "http://www.w3.org/2000/svg";
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 function node(tag, className, text) {
@@ -66,17 +71,58 @@ function focusKey(element, key) {
   return element;
 }
 
+function parseHash(hash = location.hash) {
+  const match = hash.match(/^#(en|sl)(?:\/([a-z]+))?(?:\/(omega))?$/);
+  if (!match) return null;
+  let [, language, room, theme] = match;
+  if (room === "omega" && !theme) { theme = "omega"; room = ""; }
+  return { language, room: data.specimens.some(item => item.id === room) ? room : "", theme: theme ? "omega" : "midnight" };
+}
+
+function hashFor(room) {
+  return `#${state.language}${room ? `/${room}` : ""}${state.theme === "omega" ? "/omega" : ""}`;
+}
+
 function setHash(room) {
-  history.replaceState(null, "", `#${state.language}${room ? `/${room}` : ""}`);
+  history.replaceState(null, "", hashFor(room));
+}
+
+function refreshLinks() {
+  for (const link of document.querySelectorAll("a[data-room]")) link.setAttribute("href", hashFor(link.dataset.room));
 }
 
 function switchLanguage(language) {
   if (state.language === language) return;
   state.language = language;
-  const room = location.hash.split("/")[1];
-  setHash(data.specimens.some(item => item.id === room) ? room : "");
+  setHash(parseHash()?.room || "");
   render();
   document.querySelector(`[data-focus="language-${language}"]`)?.focus();
+}
+
+function loadOmega() {
+  if (document.querySelector("script[data-omega]")) return;
+  const script = document.createElement("script");
+  script.src = "omega.js";
+  script.dataset.omega = "";
+  document.body.append(script);
+}
+
+function setTheme(theme, animate = true) {
+  if (state.theme === theme) return;
+  state.theme = theme;
+  setHash(parseHash()?.room || "");
+  refreshLinks();
+  const group = document.querySelector(".theme-toggle");
+  if (group) updateToggle(group, theme, "theme");
+  const apply = () => {
+    if (theme === "omega") document.documentElement.dataset.theme = "omega";
+    else delete document.documentElement.dataset.theme;
+    document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }));
+    // omega.js starts itself on load when the theme is already Omega; Midnight never fetches it
+    if (theme === "omega") loadOmega();
+  };
+  if (animate && document.startViewTransition && !reducedMotion.matches) document.startViewTransition(apply);
+  else apply();
 }
 
 function toggle(label, values, active, onChange, prefix) {
@@ -114,28 +160,77 @@ function moveElements(before, after, duration) {
   };
 }
 
+function svg(shapes) {
+  const root = document.createElementNS(SVG_NS, "svg");
+  root.setAttribute("viewBox", "0 0 24 24");
+  root.setAttribute("aria-hidden", "true");
+  root.setAttribute("focusable", "false");
+  for (const [tag, attributes] of shapes) {
+    const shape = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
+    root.append(shape);
+  }
+  return root;
+}
+
+const path = d => ["path", { d }];
+const circle = (cx, cy, r, filled) => ["circle", filled ? { cx, cy, r, fill: "currentColor" } : { cx, cy, r }];
+const rect = (x, y, width, height, rx) => ["rect", { x, y, width, height, rx }];
+
+const LINK_GLYPHS = {
+  oneka: [path("M5 4.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6.5L8 20v-3.5H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"), path("M8.2 10.6l2.6 2.6 5-5.2")],
+  panel: [circle(12, 7, 2.6), circle(5.5, 16.5, 2.6), circle(18.5, 16.5, 2.6), circle(12, 13.2, 1, true)],
+  cdi: [circle(5.5, 6, 2.3), circle(18.5, 8.5, 2.3), circle(11, 18.5, 2.3), path("M7.8 6.4l8.4 1.6M17.4 10.6l-5 5.9M9.8 16.4L6.4 8.2")]
+};
+
+const ROOM_ICONS = {
+  intro: [path("M5 5h14M5 9h14M5 13h9"), path("M4 19h16")],
+  single: [circle(12, 12, 8), circle(12, 12, 2.6, true)],
+  multi: [rect(4, 3.5, 7, 7, 1.8), path("M5.8 7l1.6 1.6 2.4-3"), rect(4, 13.5, 7, 7, 1.8), path("M5.8 17l1.6 1.6 2.4-3"), path("M14.5 7h5.5M14.5 17h5.5")],
+  grid: [rect(4, 4, 16, 16, 2), path("M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16")],
+  text: [rect(3, 7, 18, 10, 2.5), path("M8 10v4M12 12h5")],
+  number: [path("M8 6h8l-6 12"), path("M9.5 12.5h5")],
+  if: [path("M12 21v-6.5M12 14.5c0-3-5-3-5-7M12 14.5c0-3 5-3 5-7"), circle(7, 6, 1.5, true), path("M14.5 9.2L17 6.6l2.5 2.6")]
+};
+
 function createHeader() {
   const header = document.querySelector("#header");
   header.replaceChildren();
   const brand = node("a", "brand", ui("brand"));
-  brand.href = `#${state.language}`;
+  brand.href = hashFor("");
+  brand.dataset.room = "";
   brand.addEventListener("click", event => {
     event.preventDefault();
     setHash("");
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
   });
   const languages = toggle(ui("language"), [["en", ui("english")], ["sl", ui("slovenian")]], state.language, switchLanguage, "language");
-  const external = node("a", "header-link", ui("external"));
-  external.href = "https://www.1ka.si";
-  header.append(brand, languages, external);
+  const themes = toggle(ui("theme"), [["midnight", ui("midnight")], ["omega", ui("omega")]], state.theme, value => setTheme(value), "theme");
+  themes.classList.add("theme-toggle");
+  languages.classList.add("language-toggle");
+  const links = node("div", "header-links");
+  for (const key of ["oneka", "panel", "cdi"]) {
+    const label = `${ui(`link.${key}.label`)}${ui("newTab")}`;
+    const link = node("a", `header-link link-${key}`);
+    link.href = ui(`link.${key}.url`);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.setAttribute("aria-label", label);
+    const tip = node("span", "tip", label);
+    tip.setAttribute("aria-hidden", "true");
+    link.append(svg(LINK_GLYPHS[key]), tip);
+    links.append(link);
+  }
+  header.append(brand, languages, themes, links);
 }
 
 function createHero() {
   const hero = document.querySelector("#hero");
   hero.replaceChildren();
-  hero.append(node("p", "eyebrow", ui("brand")), node("h1", "", ui("hero")), node("p", "hero-subline", ui("subline")));
+  hero.append(node("h1", "", ui("hero")), node("p", "hero-subline", ui("subline")));
   const cue = node("a", "scroll-cue", ui("scroll"));
-  cue.href = `#${state.language}/intro`;
+  cue.href = hashFor("intro");
+  cue.dataset.room = "intro";
   cue.addEventListener("click", event => navigate(event, "intro"));
   hero.append(cue);
 }
@@ -153,27 +248,99 @@ function createIndex() {
   for (const specimen of data.specimens) {
     const name = copy(`spec.${specimen.id}.title`);
     const link = node("a");
-    link.href = `#${state.language}/${specimen.id}`;
+    link.href = hashFor(specimen.id);
+    link.dataset.room = specimen.id;
     link.setAttribute("aria-label", name);
-    link.append(node("span", "index-label", name));
+    const tip = node("span", "tip", name);
+    tip.setAttribute("aria-hidden", "true");
+    link.append(svg(ROOM_ICONS[specimen.id]), tip);
+    if (specimen.id === currentRoom) link.setAttribute("aria-current", "true");
     link.addEventListener("click", event => navigate(event, specimen.id));
     nav.append(link);
   }
+}
+
+function setCurrent(id) {
+  currentRoom = id;
+  for (const link of document.querySelectorAll("#index a")) {
+    if (link.dataset.room === id) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+  for (const room of document.querySelectorAll(".room")) room.toggleAttribute("data-current", room.id === id);
+}
+
+function observeRooms() {
+  roomObserver?.disconnect();
+  if (!("IntersectionObserver" in window)) return;
+  roomObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) setCurrent(entry.target.id);
+  }, { rootMargin: "-45% 0px -45% 0px" });
+  for (const room of document.querySelectorAll(".room")) roomObserver.observe(room);
+}
+
+function linkify(parent, text) {
+  const pattern = /\[([^\]]+)\]\(([^)]+)\)/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    parent.append(document.createTextNode(text.slice(last, match.index)));
+    const link = node("a", "", match[1]);
+    link.href = match[2];
+    parent.append(link);
+    last = match.index + match[0].length;
+  }
+  parent.append(document.createTextNode(text.slice(last)));
 }
 
 function createFooter() {
   const footer = document.querySelector("#footer");
   footer.replaceChildren();
   const disclaimer = node("p");
-  disclaimer.append(document.createTextNode(ui("disclaimerBefore")));
-  const disclaimerLink = node("a", "", ui("oneka"));
-  disclaimerLink.href = "https://www.1ka.si";
-  disclaimer.append(disclaimerLink, document.createTextNode(ui("disclaimerAfter")));
+  linkify(disclaimer, ui("disclaimer"));
   const credit = node("p");
-  const creditLink = node("a", "", ui("creditUrl"));
-  creditLink.href = "https://www.1ka.si";
-  credit.append(document.createTextNode(ui("creditBefore")), creditLink, document.createTextNode(ui("creditAfter")));
+  linkify(credit, ui("credit"));
   footer.append(disclaimer, credit, node("p", "", ui("licenses")));
+}
+
+function settingValue(specimen, setting, text) {
+  if (!setting.valueFrom) return { value: text.value, mode: null };
+  const mode = setting.valueFrom === "layout" ? state.layouts[specimen.id] : String(state.lines);
+  return { value: text.value[mode], mode };
+}
+
+function fillSettings(body, specimen) {
+  body.replaceChildren();
+  const advanced = state.levels[specimen.id] === "advanced";
+  const texts = copy(`spec.${specimen.id}.settings`);
+  const list = node("ul", "settings");
+  for (const setting of specimen.settings) {
+    if (setting.level === "advanced" && !advanced) continue;
+    const text = texts[setting.key];
+    const row = node("li");
+    const name = node("span", "setting-name");
+    if (state.language === "en") {
+      const sub = node("span", "setting-sub", `${ui("inKa")} `);
+      const slovenian = node("span", "", text.nameSl);
+      slovenian.lang = "sl";
+      sub.append(slovenian);
+      name.append(node("span", "setting-main", text.nameEn), sub);
+    } else {
+      name.textContent = text.nameSl;
+    }
+    row.append(name);
+    const { value, mode } = settingValue(specimen, setting, text);
+    const end = node("span", "setting-end");
+    if (value) end.append(node("span", "setting-value", value));
+    if (setting.isDefault && (!setting.defaultWhen || setting.defaultWhen === mode)) end.append(node("span", "setting-tag", ui("defaultTag")));
+    if (end.childNodes.length) row.append(end);
+    list.append(row);
+  }
+  body.append(list);
+  if (advanced && specimen.advancedNote) body.append(node("p", "settings-note", copy(`spec.${specimen.id}.advancedNote`)));
+}
+
+function refreshSettings(id) {
+  const body = document.querySelector(`#${id} .settings-body`);
+  if (body) fillSettings(body, data.specimens.find(item => item.id === id));
 }
 
 function createInfo(specimen) {
@@ -183,21 +350,17 @@ function createInfo(specimen) {
   info.append(node("p", "section-label", ui("what")), el("p", "", `${base}.what`));
   info.append(node("p", "section-label", ui("when")), el("p", "", `${base}.when`));
   info.append(node("p", "section-label", ui("settings")));
-  const list = node("ul", "settings");
-  for (const setting of copy(`${base}.settings`)) {
-    const row = node("li");
-    const name = node("span", "setting-name", setting.nameSl);
-    name.lang = "sl";
-    if (state.language === "en") {
-      const english = node("span", "setting-en", setting.nameEn);
-      english.lang = "en";
-      name.append(english);
-    }
-    row.append(name);
-    if (setting.value) row.append(node("span", "setting-value", setting.value));
-    list.append(row);
-  }
-  info.append(list);
+  state.levels[specimen.id] ??= "basic";
+  const body = node("div", "settings-body");
+  const prefix = `${specimen.id}-level`;
+  const level = toggle(ui("settingsLevel"), [["basic", ui("basic")], ["advanced", ui("advanced")]], state.levels[specimen.id], (value, group) => {
+    state.levels[specimen.id] = value;
+    updateToggle(group, value, prefix);
+    fillSettings(body, specimen);
+  }, prefix);
+  level.classList.add("level-toggle");
+  info.append(level, body);
+  fillSettings(body, specimen);
   return info;
 }
 
@@ -430,6 +593,7 @@ function createCard(specimen, index) {
       state.layouts[id] = value;
       options.classList.toggle("horizontal", value === "horizontal");
       updateToggle(group, value, `${id}-layout`);
+      refreshSettings(id);
       play();
     }, `${id}-layout`));
   } else if (id === "grid") {
@@ -441,6 +605,7 @@ function createCard(specimen, index) {
       state.lines = value;
       card.querySelector("textarea").rows = value;
       updateToggle(group, value, "text-lines");
+      refreshSettings("text");
     }, "text-lines"));
   }
   card.append(top);
@@ -481,15 +646,18 @@ function render() {
       observer.observe(room);
     }
   });
+  setCurrent(currentRoom);
+  observeRooms();
 }
 
 function readHash() {
-  const match = location.hash.match(/^#(en|sl)(?:\/([a-z]+))?$/);
-  if (!match) return;
-  if (state.language !== match[1]) { state.language = match[1]; render(); }
-  if (match[2] && data.specimens.some(item => item.id === match[2])) {
-    document.getElementById(match[2])?.scrollIntoView();
-  }
+  const parsed = parseHash();
+  if (!parsed) return;
+  const languageChanged = state.language !== parsed.language;
+  state.language = parsed.language;
+  setTheme(parsed.theme);
+  if (languageChanged) render();
+  if (parsed.room) document.getElementById(parsed.room)?.scrollIntoView();
 }
 
 async function start() {
@@ -498,14 +666,16 @@ async function start() {
       if (!response.ok) throw new Error(`Local data request failed: ${response.status}`);
       return response.json();
     }
-    const [en, sl] = await Promise.all([
+    const [en, sl, specimens] = await Promise.all([
       fetch("data/i18n/en.json").then(read),
-      fetch("data/i18n/sl.json").then(read)
+      fetch("data/i18n/sl.json").then(read),
+      fetch("data/specimens.json").then(read)
     ]);
     locales = { en, sl: translationWithFallback(en, sl) };
-    const hashLanguage = location.hash.match(/^#(en|sl)(?:\/|$)/)?.[1];
-    state.language = hashLanguage || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
-    data = await fetch("data/specimens.json").then(read);
+    data = specimens;
+    const parsed = parseHash();
+    state.language = parsed?.language || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
+    setTheme(parsed?.theme || "midnight", false);
     render();
     readHash();
     window.addEventListener("hashchange", readHash);

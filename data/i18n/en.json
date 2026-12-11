@@ -1,14 +1,14 @@
 {
   "ui": {
     "brand": "1KA First Look",
-    "hero": "Seven ways to ask. One glance each.",
-    "subline": "A closer look at the questions that shape a survey.",
-    "scroll": "Explore the question types",
+    "hero": "Seven basic questionnaire elements",
+    "subline": "A closer look at the building blocks of a questionnaire.",
+    "scroll": "Explore the elements",
     "language": "Language",
     "english": "EN",
     "slovenian": "SL",
     "oneka": "1KA",
-    "navigation": "Question types",
+    "navigation": "Elements",
     "vertical": "Vertical",
     "horizontal": "Horizontal",
     "pc": "PC",
@@ -24,13 +24,23 @@
     "otherInput": "Please specify",
     "numberHint": "Use at most 4 whole digits and no decimals.",
     "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
-    "disclaimerBefore": "Unofficial beta demo, provided as is, without guarantees. For real surveys, use ",
-    "disclaimerAfter": ".",
-    "creditBefore": "Question types as implemented in 1KA (",
-    "creditUrl": "https://www.1ka.si",
-    "creditAfter": "), developed at FDV, University of Ljubljana.",
-    "licenses": "Code: MIT. Text: CC BY 4.0. Fonts: SIL OFL 1.1.",
-    "external": "1ka.si ↗"
+    "inKa": "in 1KA:",
+    "newTab": " (opens in a new tab)",
+    "settingsLevel": "Settings level",
+    "basic": "Basic",
+    "advanced": "Advanced",
+    "defaultTag": "default",
+    "theme": "Theme",
+    "midnight": "Midnight",
+    "omega": "Omega",
+    "link": {
+      "oneka": { "label": "1KA", "url": "https://www.1ka.si/d/en" },
+      "panel": { "label": "1KA Panel", "url": "https://panel.1ka.si/en/" },
+      "cdi": { "label": "Centre for Social Informatics (CDI)", "url": "https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics" }
+    },
+    "disclaimer": "Unofficial beta demo, provided as is, without guarantees. For real surveys, use [1KA](https://www.1ka.si) or [1KA Arnes](https://1ka.arnes.si/index.php?lang_id=2).",
+    "credit": "Elements as implemented in [1KA](https://www.1ka.si), developed at the [University of Ljubljana](https://www.uni-lj.si/en), [Faculty of Social Sciences](https://www.fdv.uni-lj.si/en), [Centre for Social Informatics](https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics).",
+    "licenses": "Code: MIT. Text: CC BY 4.0. Fonts: Fraunces, Source Sans 3 and Space Grotesk, SIL OFL 1.1."
   },
   "spec": {
     "intro": {
@@ -39,10 +49,13 @@
       "what": "Not a real question, because respondents can't answer it. Used to address respondents at the start, or for explanations between questions.",
       "when": "Welcome text; a title before each new topic section.",
       "stem": "Good morning! A few quick questions about how your day begins. There are no right answers, so just answer as you like.",
-      "settings": [
-        { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default" },
-        { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "" }
-      ]
+      "settings": {
+        "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default" },
+        "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "" },
+        "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" },
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "None" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Off" }
+      }
     },
     "single": {
       "title": "Categories – single answer",
@@ -51,11 +64,18 @@
       "when": "Mutually exclusive answers: one status, one preference.",
       "stem": "What do you usually drink first thing in the morning?",
       "options": ["Coffee", "Tea", "Water", "Something else"],
-      "settings": [
-        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Vertical" },
-        { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fixed" },
-        { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" }
-      ]
+      "settings": {
+        "layout": {
+          "nameSl": "Postavitev",
+          "nameEn": "Layout",
+          "value": { "vertical": "Vertical", "horizontal": "Horizontal below the question" }
+        },
+        "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fixed" },
+        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" },
+        "columns": { "nameSl": "Več stolpcev", "nameEn": "Multiple columns", "value": "No" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "No" },
+        "results": { "nameSl": "Prikaz rezultatov", "nameEn": "Show results", "value": "Off" }
+      }
     },
     "multi": {
       "title": "Categories – multiple answers",
@@ -65,11 +85,17 @@
       "stem": "Which of these do you usually do before starting your day?",
       "note": "Several answers possible",
       "options": ["Shower", "Have breakfast", "Exercise", "Follow the news", "Other (please specify)"],
-      "settings": [
-        { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Several answers possible" },
-        { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "" },
-        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Vertical" }
-      ]
+      "settings": {
+        "note": { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Several answers possible" },
+        "layout": {
+          "nameSl": "Postavitev",
+          "nameEn": "Layout",
+          "value": { "vertical": "Vertical", "horizontal": "Horizontal below the question" }
+        },
+        "maxLimit": { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "No" },
+        "minLimit": { "nameSl": "Omejitev izbire minimalnega števila možnih odgovorov", "nameEn": "Limit the minimum number of answers", "value": "No" },
+        "hideButtons": { "nameSl": "Skrij izbirne gumbe", "nameEn": "Hide choice buttons", "value": "Off" }
+      }
     },
     "grid": {
       "title": "Classic table (single answer)",
@@ -79,11 +105,13 @@
       "stem": "How much do you agree with the following statements?",
       "rows": ["I slept well last night", "I feel rested right now", "I'm looking forward to today"],
       "cols": ["Disagree", "Neither agree nor disagree", "Agree"],
-      "settings": [
-        { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
-        { "nameSl": "Prilagoditev tabele na računalniku / na mobilni napravi", "nameEn": "Table adaptation on computer / on mobile device", "value": "Default" },
-        { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "No" }
-      ]
+      "settings": {
+        "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
+        "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "No" },
+        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Table adaptation on computer", "value": "Default" },
+        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Table adaptation on mobile device", "value": "Default" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "No" }
+      }
     },
     "text": {
       "title": "Text",
@@ -91,11 +119,18 @@
       "what": "An open question for short or longer text. Harder to analyse later.",
       "when": "When answers can't be anticipated, e.g. comments or explanations.",
       "stem": "If you could plan your perfect slow morning, what would it look like?",
-      "settings": [
-        { "nameSl": "Velikost", "nameEn": "Size", "value": "3 lines" },
-        { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
-        { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" }
-      ]
+      "settings": {
+        "size": {
+          "nameSl": "Velikost",
+          "nameEn": "Size",
+          "value": { "1": "1 line", "3": "3 lines" }
+        },
+        "width": { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
+        "fields": { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" },
+        "answerList": { "nameSl": "Seznam odgovorov pod vprašanjem", "nameEn": "List of answers under the question", "value": "Off" },
+        "disabled": { "nameSl": "Onemogočeno vprašanje", "nameEn": "Disabled question", "value": "Off" },
+        "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" }
+      }
     },
     "number": {
       "title": "Number",
@@ -104,11 +139,14 @@
       "when": "Counts, amounts, durations.",
       "stem": "In what year were you born?",
       "placeholder": "1990",
-      "settings": [
-        { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "On the right" },
-        { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
-        { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" }
-      ]
+      "settings": {
+        "unit": { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "On the right" },
+        "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
+        "minMax": { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" },
+        "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" },
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "None" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Off" }
+      }
     },
     "if": {
       "title": "Condition (IF)",
@@ -122,11 +160,12 @@
         "stem": "How do you usually take your coffee?",
         "options": ["Black", "With milk", "With sugar", "With milk and sugar", "Other (please specify)"]
       },
-      "settings": [
-        { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT" },
-        { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Depending on condition · Always · Never" },
-        { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" }
-      ]
+      "settings": {
+        "operator": { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT" },
+        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Depending on condition · Always · Never" },
+        "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" }
+      },
+      "advancedNote": "1KA's condition settings have no advanced tab."
     }
   }
 }

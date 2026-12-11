@@ -1,14 +1,14 @@
 {
   "ui": {
     "brand": "1KA na prvi pogled",
-    "hero": "Sedem načinov vprašanja. Vsak na prvi pogled.",
-    "subline": "Pobliže spoznajte vprašanja, ki oblikujejo anketo.",
-    "scroll": "Raziščite tipe vprašanj",
+    "hero": "Sedem osnovnih elementov vprašalnika",
+    "subline": "Pobliže spoznajte gradnike vprašalnika.",
+    "scroll": "Raziščite elemente",
     "language": "Jezik",
     "english": "EN",
     "slovenian": "SL",
     "oneka": "1KA",
-    "navigation": "Tipi vprašanj",
+    "navigation": "Elementi",
     "vertical": "Navpično",
     "horizontal": "Vodoravno",
     "pc": "PC",
@@ -24,13 +24,23 @@
     "otherInput": "Dopišite",
     "numberHint": "Uporabite največ 4 cela mesta in brez decimalnih mest.",
     "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
-    "disclaimerBefore": "Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite ",
-    "disclaimerAfter": ".",
-    "creditBefore": "Tipi vprašanj, kot so izvedeni v orodju 1KA (",
-    "creditUrl": "https://www.1ka.si",
-    "creditAfter": "), razvitem na FDV, Univerza v Ljubljani.",
-    "licenses": "Koda: MIT. Besedilo: CC BY 4.0. Pisave: SIL OFL 1.1.",
-    "external": "1ka.si ↗"
+    "inKa": "v 1KA:",
+    "newTab": " (odpre se v novem zavihku)",
+    "settingsLevel": "Raven nastavitev",
+    "basic": "Osnovno",
+    "advanced": "Napredno",
+    "defaultTag": "privzeto",
+    "theme": "Tema",
+    "midnight": "Polnoč",
+    "omega": "Omega",
+    "link": {
+      "oneka": { "label": "1KA", "url": "https://www.1ka.si" },
+      "panel": { "label": "1KA panel", "url": "https://panel.1ka.si/" },
+      "cdi": { "label": "Center za družboslovno informatiko (CDI)", "url": "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko" }
+    },
+    "disclaimer": "Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite [1KA](https://www.1ka.si) ali [1KA Arnes](https://1ka.arnes.si).",
+    "credit": "Elementi, kot so izvedeni v orodju [1KA](https://www.1ka.si), razvitem na [Univerzi v Ljubljani](https://www.uni-lj.si/), [Fakulteti za družbene vede](https://www.fdv.uni-lj.si/), [Centru za družboslovno informatiko](https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko).",
+    "licenses": "Koda: MIT. Besedilo: CC BY 4.0. Pisave: Fraunces, Source Sans 3 in Space Grotesk, SIL OFL 1.1."
   },
   "spec": {
     "intro": {
@@ -39,10 +49,13 @@
       "what": "Ni pravo vprašanje, ker nanj ni mogoče odgovoriti. Uporablja se za nagovor na začetku ali za pojasnila med vprašanji.",
       "when": "Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom.",
       "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Pravilnih odgovorov ni, zato odgovarjajte po svoje.",
-      "settings": [
-        { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
-        { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "" }
-      ]
+      "settings": {
+        "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
+        "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "" },
+        "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "Brez" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Izklopljeno" }
+      }
     },
     "single": {
       "title": "Kategorije – en odgovor",
@@ -51,11 +64,18 @@
       "when": "Medsebojno izključujoči odgovori.",
       "stem": "Kaj običajno popijete takoj zjutraj?",
       "options": ["Kavo", "Čaj", "Vodo", "Kaj drugega"],
-      "settings": [
-        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Navpično" },
-        { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fiksno" },
-        { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" }
-      ]
+      "settings": {
+        "layout": {
+          "nameSl": "Postavitev",
+          "nameEn": "Layout",
+          "value": { "vertical": "Navpično", "horizontal": "Vodoravno pod vprašanjem" }
+        },
+        "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fiksno" },
+        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" },
+        "columns": { "nameSl": "Več stolpcev", "nameEn": "Multiple columns", "value": "Ne" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "Ne" },
+        "results": { "nameSl": "Prikaz rezultatov", "nameEn": "Show results", "value": "Izklopljeno" }
+      }
     },
     "multi": {
       "title": "Kategorije – več odgovorov",
@@ -65,11 +85,17 @@
       "stem": "Kaj od naštetega običajno počnete, preden začnete dan?",
       "note": "Možnih je več odgovorov",
       "options": ["Se stuširam", "Zajtrkujem", "Telovadim", "Spremljam novice", "Drugo (dopišite)"],
-      "settings": [
-        { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Možnih je več odgovorov" },
-        { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "" },
-        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Navpično" }
-      ]
+      "settings": {
+        "note": { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Možnih je več odgovorov" },
+        "layout": {
+          "nameSl": "Postavitev",
+          "nameEn": "Layout",
+          "value": { "vertical": "Navpično", "horizontal": "Vodoravno pod vprašanjem" }
+        },
+        "maxLimit": { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "Ne" },
+        "minLimit": { "nameSl": "Omejitev izbire minimalnega števila možnih odgovorov", "nameEn": "Limit the minimum number of answers", "value": "Ne" },
+        "hideButtons": { "nameSl": "Skrij izbirne gumbe", "nameEn": "Hide choice buttons", "value": "Izklopljeno" }
+      }
     },
     "grid": {
       "title": "Tabela en odgovor",
@@ -79,11 +105,13 @@
       "stem": "V kolikšni meri se strinjate z naslednjimi trditvami?",
       "rows": ["Sinoči sem dobro spal/-a", "Trenutno se počutim spočit/-a", "Veselim se današnjega dne"],
       "cols": ["Se ne strinjam", "Niti se strinjam niti se ne strinjam", "Se strinjam"],
-      "settings": [
-        { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
-        { "nameSl": "Prilagoditev tabele na računalniku / na mobilni napravi", "nameEn": "Table adaptation on computer / on mobile device", "value": "Privzeto" },
-        { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "Ne" }
-      ]
+      "settings": {
+        "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
+        "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "Ne" },
+        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Table adaptation on computer", "value": "Privzeto" },
+        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Table adaptation on mobile device", "value": "Privzeto" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "Ne" }
+      }
     },
     "text": {
       "title": "Besedilo (vnos besedila)",
@@ -91,11 +119,18 @@
       "what": "Odprto vprašanje za kratko ali daljše besedilo; zahtevnejše za analizo.",
       "when": "Ko odgovorov ni mogoče predvideti.",
       "stem": "Če bi lahko načrtovali svoje popolno, umirjeno jutro, kakšno bi bilo?",
-      "settings": [
-        { "nameSl": "Velikost", "nameEn": "Size", "value": "3 vrstice" },
-        { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
-        { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" }
-      ]
+      "settings": {
+        "size": {
+          "nameSl": "Velikost",
+          "nameEn": "Size",
+          "value": { "1": "1 vrstica", "3": "3 vrstice" }
+        },
+        "width": { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
+        "fields": { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" },
+        "answerList": { "nameSl": "Seznam odgovorov pod vprašanjem", "nameEn": "List of answers under the question", "value": "Izklopljeno" },
+        "disabled": { "nameSl": "Onemogočeno vprašanje", "nameEn": "Disabled question", "value": "Izklopljeno" },
+        "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" }
+      }
     },
     "number": {
       "title": "Število (vnos števila)",
@@ -104,11 +139,14 @@
       "when": "Števila, količine, trajanja.",
       "stem": "Katerega leta ste bili rojeni?",
       "placeholder": "1990",
-      "settings": [
-        { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "Na desni" },
-        { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
-        { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" }
-      ]
+      "settings": {
+        "unit": { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "Na desni" },
+        "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
+        "minMax": { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" },
+        "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "Brez" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Izklopljeno" }
+      }
     },
     "if": {
       "title": "Pogoj (IF)",
@@ -122,11 +160,12 @@
         "stem": "Kako običajno pijete kavo?",
         "options": ["Črno", "Z mlekom", "S sladkorjem", "Z mlekom in sladkorjem", "Drugo (dopišite)"]
       },
-      "settings": [
-        { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], z operatorji AND, AND NOT, OR, OR NOT" },
-        { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Glede na pogoj · Vedno · Nikoli" },
-        { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ pri odgovoru" }
-      ]
+      "settings": {
+        "operator": { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], z operatorji AND, AND NOT, OR, OR NOT" },
+        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Glede na pogoj · Vedno · Nikoli" },
+        "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ pri odgovoru" }
+      },
+      "advancedNote": "Nastavitve pogoja v 1KA nimajo zavihka Napredno."
     }
   }
 }

@@ -1,11 +1,61 @@
 {
   "specimens": [
-    { "id": "intro", "type": "label", "slType": "Nagovor", "toggles": [] },
-    { "id": "single", "type": "single", "slType": "Kategorije – en odgovor", "options": 4, "toggles": ["layout"] },
-    { "id": "multi", "type": "multi", "slType": "Kategorije – več odgovorov", "options": 5, "note": true, "otherText": true, "toggles": ["layout"] },
-    { "id": "grid", "type": "grid", "slType": "Tabela en odgovor", "rows": 3, "cols": 3, "toggles": ["device"] },
-    { "id": "text", "type": "text", "slType": "Besedilo", "lines": 3, "toggles": ["lines"] },
-    { "id": "number", "type": "number", "slType": "Število", "wholeDigits": 4, "decimals": 0, "unit": "none", "toggles": [] },
-    { "id": "if", "type": "condition", "slType": "Pogoj (IF)", "driver": "single", "showWhen": 1, "revealed": "single", "revealedOptions": 5, "revealedOtherText": true, "toggles": [] }
+    {"id": "intro", "type": "label", "slType": "Nagovor", "toggles": [],
+      "settings": [
+        {"key": "line", "level": "basic", "isDefault": true},
+        {"key": "mandatory", "level": "basic", "isDefault": false},
+        {"key": "hide", "level": "advanced", "isDefault": false},
+        {"key": "timer", "level": "advanced", "isDefault": false},
+        {"key": "locked", "level": "advanced", "isDefault": false}
+      ] },
+    {"id": "single", "type": "single", "slType": "Kategorije – en odgovor", "options": 4, "toggles": ["layout"],
+      "settings": [
+        {"key": "layout", "level": "basic", "isDefault": true, "defaultWhen": "vertical", "valueFrom": "layout"},
+        {"key": "random", "level": "basic", "isDefault": false},
+        {"key": "ordinal", "level": "basic", "isDefault": false},
+        {"key": "columns", "level": "advanced", "isDefault": false},
+        {"key": "preselected", "level": "advanced", "isDefault": false},
+        {"key": "results", "level": "advanced", "isDefault": false}
+      ] },
+    {"id": "multi", "type": "multi", "slType": "Kategorije – več odgovorov", "options": 5, "note": true, "otherText": true, "toggles": ["layout"],
+      "settings": [
+        {"key": "note", "level": "basic", "isDefault": false},
+        {"key": "layout", "level": "basic", "isDefault": false, "valueFrom": "layout"},
+        {"key": "maxLimit", "level": "advanced", "isDefault": false},
+        {"key": "minLimit", "level": "advanced", "isDefault": false},
+        {"key": "hideButtons", "level": "advanced", "isDefault": false}
+      ] },
+    {"id": "grid", "type": "grid", "slType": "Tabela en odgovor", "rows": 3, "cols": 3, "toggles": ["device"],
+      "settings": [
+        {"key": "answersHorizontal", "level": "basic", "isDefault": false},
+        {"key": "repeatHeader", "level": "basic", "isDefault": true},
+        {"key": "adaptPc", "level": "advanced", "isDefault": true},
+        {"key": "adaptMobile", "level": "advanced", "isDefault": true},
+        {"key": "preselected", "level": "advanced", "isDefault": false}
+      ] },
+    {"id": "text", "type": "text", "slType": "Besedilo", "lines": 3, "toggles": ["lines"],
+      "settings": [
+        {"key": "size", "level": "basic", "isDefault": false, "valueFrom": "lines"},
+        {"key": "width", "level": "basic", "isDefault": false},
+        {"key": "fields", "level": "basic", "isDefault": false},
+        {"key": "answerList", "level": "advanced", "isDefault": false},
+        {"key": "disabled", "level": "advanced", "isDefault": false},
+        {"key": "hide", "level": "advanced", "isDefault": false}
+      ] },
+    {"id": "number", "type": "number", "slType": "Število", "wholeDigits": 4, "decimals": 0, "unit": "none", "toggles": [],
+      "settings": [
+        {"key": "unit", "level": "basic", "isDefault": false},
+        {"key": "places", "level": "basic", "isDefault": false},
+        {"key": "minMax", "level": "basic", "isDefault": false},
+        {"key": "hide", "level": "advanced", "isDefault": false},
+        {"key": "timer", "level": "advanced", "isDefault": false},
+        {"key": "locked", "level": "advanced", "isDefault": false}
+      ] },
+    {"id": "if", "type": "condition", "slType": "Pogoj (IF)", "driver": "single", "showWhen": 1, "revealed": "single", "revealedOptions": 5, "revealedOtherText": true, "toggles": [], "advancedNote": true,
+      "settings": [
+        {"key": "operator", "level": "basic", "isDefault": false},
+        {"key": "showContent", "level": "basic", "isDefault": false},
+        {"key": "followUp", "level": "basic", "isDefault": false}
+      ] }
   ]
 }
