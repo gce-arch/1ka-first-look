@@ -1,0 +1,11 @@
+{
+  "specimens": [
+    { "id": "intro", "type": "label", "slType": "Nagovor", "toggles": [] },
+    { "id": "single", "type": "single", "slType": "Kategorije – en odgovor", "options": 4, "toggles": ["layout"] },
+    { "id": "multi", "type": "multi", "slType": "Kategorije – več odgovorov", "options": 5, "note": true, "otherText": true, "toggles": ["layout"] },
+    { "id": "grid", "type": "grid", "slType": "Tabela en odgovor", "rows": 3, "cols": 3, "toggles": ["device"] },
+    { "id": "text", "type": "text", "slType": "Besedilo", "lines": 3, "toggles": ["lines"] },
+    { "id": "number", "type": "number", "slType": "Število", "wholeDigits": 4, "decimals": 0, "unit": "none", "toggles": [] },
+    { "id": "if", "type": "condition", "slType": "Pogoj (IF)", "driver": "single", "showWhen": 1, "revealed": "single", "revealedOptions": 5, "revealedOtherText": true, "toggles": [] }
+  ]
+}
