@@ -204,38 +204,111 @@ function headerGlyph(key) {
   return glyph;
 }
 
-// Original flag-inspired backgrounds for the language buttons, drawn on a 60x44 canvas that stretches to the button.
-// US stripes are painted, not left as gaps, so the pattern still reads on a dark header.
-const STRIPE = 44 / 13;
-const FLAGS = {
-  en: [
-    ...Array.from({ length: 13 }, (_, i) => ["rect", { x: 0, y: i * STRIPE, width: 60, height: STRIPE + 0.2, fill: i % 2 ? "#FFFFFF" : "#E0364C" }]),
-    ["rect", { x: 0, y: 0, width: 27, height: 6 * STRIPE, fill: "#3F5FD0" }],
-    ...[[5, 5], [11, 5], [17, 5], [23, 5], [8, 10], [14, 10], [20, 10]].map(([cx, cy]) => ["circle", { cx, cy, r: 1.15, fill: "#FFFFFF" }])
-  ],
-  sl: [
-    ["rect", { x: 0, y: 0, width: 60, height: 14.7, fill: "#FFFFFF" }],
-    ["rect", { x: 0, y: 14.7, width: 60, height: 14.7, fill: "#3F5FD0" }],
-    ["rect", { x: 0, y: 29.3, width: 60, height: 14.7, fill: "#E0364C" }]
-  ]
-};
+// Official flag geometry, drawn in code. US: Executive Order 10834 (hoist 1, fly 1.9).
+// Slovenia: 1:2 tricolor, coat of arms centered on the white/blue boundary, one quarter of the length from the hoist, height one third of the flag.
+// Colors: Old Glory Red #BB133E and Old Glory Blue #002147 (US Embassy). Slovenian CMYK from gov.si
+// (blue C100 M60 Y0 K10, red M100 Y100, gold M10 Y100) converted to #005CE6, #FF0000, #FFE600.
+const US_RED = "#BB133E";
+const US_BLUE = "#002147";
+const SI_BLUE = "#005CE6";
+const SI_RED = "#FF0000";
+const SI_GOLD = "#FFE600";
 const FLAG_CODES = { en: "US", sl: "SI" };
 
-// A small original hint, not the Slovenian coat of arms: blue shield, white three-peak outline, thin red edge.
-function slShield() {
-  const mark = svg([
-    ["path", { d: "M1.7 1.8h12.6V10c0 3.2-2.5 5.4-6.3 6.4-3.8-1-6.3-3.2-6.3-6.4Z", fill: "#2456C8", stroke: "#E0364C", "stroke-width": "1.35", "stroke-linejoin": "round" }],
-    ["path", { d: "M3.3 11.5 5.6 6.7 7.4 9.4 8 4.6 8.6 9.4 10.4 6.7 12.7 11.5", fill: "none", stroke: "#FFFFFF", "stroke-width": "1.55", "stroke-linecap": "round", "stroke-linejoin": "round" }]
-  ], "0 0 16 18");
-  mark.classList.add("shield");
-  return mark;
+function starPoints(cx, cy, outer, inner, points) {
+  const coords = [];
+  for (let i = 0; i < points * 2; i++) {
+    const radius = i % 2 ? inner : outer;
+    const angle = -Math.PI / 2 + (i * Math.PI) / points;
+    coords.push(`${(cx + radius * Math.cos(angle)).toFixed(2)} ${(cy + radius * Math.sin(angle)).toFixed(2)}`);
+  }
+  return `M${coords.join("L")}Z`;
 }
 
-// Original half-filled circle: the left half is filled, the rest is the ring. currentColor follows the button.
+function usFlag() {
+  const hoist = 1000;
+  const fly = 1900;
+  const stripe = hoist / 13;
+  const cantonH = hoist * 7 / 13;
+  const cantonW = 760;
+  const shapes = [];
+  for (let i = 0; i < 13; i++) {
+    shapes.push(["rect", { x: 0, y: (i * stripe).toFixed(3), width: fly, height: (stripe + 0.6).toFixed(3), fill: i % 2 ? "#FFFFFF" : US_RED }]);
+  }
+  shapes.push(["rect", { x: 0, y: 0, width: cantonW, height: cantonH.toFixed(3), fill: US_BLUE }]);
+  const row = cantonH / 10;
+  const col = cantonW / 12;
+  const outer = 30.8;
+  for (let r = 0; r < 9; r++) {
+    const six = r % 2 === 0;
+    const count = six ? 6 : 5;
+    for (let c = 0; c < count; c++) {
+      const x = col * (six ? 1 + c * 2 : 2 + c * 2);
+      const y = row * (r + 1);
+      shapes.push(["path", { d: starPoints(x, y, outer, outer * 0.381966, 5), fill: "#FFFFFF" }]);
+    }
+  }
+  return { viewBox: `0 0 ${fly} ${hoist}`, shapes };
+}
+
+function siFlag() {
+  const fly = 600;
+  const hoist = 300;
+  const band = hoist / 3;
+  const shapes = [
+    ["rect", { x: 0, y: 0, width: fly, height: (band + 0.4).toFixed(2), fill: "#FFFFFF" }],
+    ["rect", { x: 0, y: band.toFixed(2), width: fly, height: (band + 0.4).toFixed(2), fill: SI_BLUE }],
+    ["rect", { x: 0, y: (band * 2).toFixed(2), width: fly, height: (band + 0.4).toFixed(2), fill: SI_RED }]
+  ];
+  // Local shield is 80 wide and 94 tall. Scaled height is one band. Center on the white/blue
+  // boundary, a quarter of the fly from the hoist. y grows downward.
+  const scale = band / 94;
+  const ox = fly / 4 - 40 * scale;
+  const oy = band - 47 * scale;
+  const P = (x, y) => `${(ox + x * scale).toFixed(2)} ${(oy + y * scale).toFixed(2)}`;
+  const line = points => points.map(([x, y]) => P(x, y)).join("L");
+  const cubic = points => points.map(([x, y]) => P(x, y)).join(" ");
+  shapes.push(["path", {
+    d: `M${P(8, 14)}C${cubic([[8, 8], [24, 2], [40, 2]])}C${cubic([[56, 2], [72, 8], [72, 14]])}C${cubic([[78, 30], [76, 48], [68, 64]])}C${cubic([[60, 80], [48, 92], [40, 94]])}C${cubic([[32, 92], [20, 80], [12, 64]])}C${cubic([[4, 48], [2, 30], [8, 14]])}Z`,
+    fill: SI_RED
+  }]);
+  shapes.push(["path", {
+    d: `M${P(12, 17)}C${cubic([[12, 12], [26, 7], [40, 7]])}C${cubic([[54, 7], [68, 12], [68, 17]])}C${cubic([[73, 31], [71, 47], [64, 62]])}C${cubic([[57, 76], [47, 86], [40, 88]])}C${cubic([[33, 86], [23, 76], [16, 62]])}C${cubic([[9, 47], [7, 31], [12, 17]])}Z`,
+    fill: SI_BLUE
+  }]);
+  shapes.push(["path", {
+    d: `M${line([[22, 70], [30, 47], [36, 55], [40, 26], [44, 55], [50, 47], [58, 70]])}Q${P(40, 84)} ${P(22, 70)}Z`,
+    fill: "#FFFFFF"
+  }]);
+  const wave = y0 => {
+    const edge = (dy) => Array.from({ length: 33 }, (_, i) => {
+      const x = 24 + i;
+      return P(x, y0 + dy + Math.sin((i / 32) * Math.PI * 2) * 1.7);
+    });
+    return `M${edge(0).join("L")}L${edge(3.2).reverse().join("L")}Z`;
+  };
+  shapes.push(["path", { d: wave(71), fill: SI_BLUE }]);
+  shapes.push(["path", { d: wave(76.4), fill: SI_BLUE }]);
+  for (const [x, y] of [[29, 22], [51, 22], [40, 32]]) {
+    shapes.push(["path", { d: starPoints(ox + x * scale, oy + y * scale, 4.8 * scale, 4.8 * scale * 0.55, 6), fill: SI_GOLD }]);
+  }
+  return { viewBox: `0 0 ${fly} ${hoist}`, shapes };
+}
+
+// Original palette: a currentColor outline, a thumb hole, and three paint dots. Not a light/dark mark.
 function themeGlyph() {
   const mark = svg([
-    ["circle", { cx: "12", cy: "12", r: "7.5", fill: "none", stroke: "currentColor", "stroke-width": "1.6" }],
-    ["path", { d: "M12 4.5A7.5 7.5 0 0 0 12 19.5Z", fill: "currentColor" }]
+    ["path", {
+      d: "M5 13c0-3.6 3.2-6.4 7.4-6.4 4.4 0 7.6 2.6 7.6 6.1 0 3.4-3.2 6-7.4 6-4.3 0-7.6-2.6-7.6-5.7zM16.8 12.6a1.85 1.85 0 1 1-3.7 0 1.85 1.85 0 1 1 3.7 0z",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.5",
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round"
+    }],
+    ["circle", { cx: "8.2", cy: "11.2", r: "1.25", fill: "currentColor", stroke: "none" }],
+    ["circle", { cx: "10.6", cy: "9.1", r: "1.1", fill: "currentColor", stroke: "none" }],
+    ["circle", { cx: "10.5", cy: "13.3", r: "1.05", fill: "currentColor", stroke: "none" }]
   ]);
   mark.classList.add("theme-glyph");
   return mark;
@@ -265,15 +338,16 @@ function createHeader() {
   const languages = toggle(ui("language"), [["en", ui("english")], ["sl", ui("slovenian")]], state.language, switchLanguage, "language");
   for (const button of languages.querySelectorAll("button")) {
     const code = button.dataset.focus.slice("language-".length);
-    const flag = svg(FLAGS[code], "0 0 60 44");
-    flag.setAttribute("preserveAspectRatio", "none");
-    flag.classList.add("flag");
+    const art = code === "en" ? usFlag() : siFlag();
+    const flag = svg(art.shapes, art.viewBox);
+    flag.setAttribute("preserveAspectRatio", "xMinYMin meet");
+    flag.setAttribute("shape-rendering", "geometricPrecision");
+    flag.classList.add("flag", `flag-${code}`);
     const face = node("span", "lang-face");
     const sub = node("span", "lang-sub", FLAG_CODES[code]);
     sub.setAttribute("aria-hidden", "true");
     face.append(node("span", "lang-code", button.textContent), sub);
     button.replaceChildren(flag, face);
-    if (code === "sl") button.append(slShield());
   }
   languages.classList.add("language-toggle");
   const themeButton = focusKey(node("button", "theme-toggle"), "theme");

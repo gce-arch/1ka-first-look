@@ -52,7 +52,7 @@
       "hook": "Besedilo brez odgovora, ki pripravi vsebino.",
       "what": "Ni pravo vprašanje, ker nanj ni mogoče odgovoriti. Uporablja se za nagovor na začetku ali za pojasnila med vprašanji.",
       "when": "Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom.",
-      "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Pravilnih odgovorov ni, zato odgovarjajte po svoje.",
+      "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Napačnih odgovorov ni, zato odgovarjajte po svoje.",
       "settings": {
         "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
         "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Izklopljeno" },

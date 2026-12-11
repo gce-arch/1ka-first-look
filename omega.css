@@ -49,6 +49,10 @@ html[data-theme="omega"]{
   }
   :where(header,#index,.room[data-current] .specimen,.room[data-current] .info){-webkit-backdrop-filter:blur(24px) saturate(180%) brightness(1.08);backdrop-filter:blur(24px) saturate(180%) brightness(1.08)}
   .room:not([data-current]) :is(.specimen,.info){background:var(--o-grain,none),linear-gradient(rgb(255 255 255 / 7%),rgb(255 255 255 / 7%)),rgb(10 16 48 / 78%)}
+  /* Header, rail, and the settings card are quieter than the question card. The specimen pane is unchanged. */
+  :where(header,#index,.info){background:var(--o-grain,none),linear-gradient(rgb(255 255 255 / calc(7% * var(--chrome-dim))),rgb(255 255 255 / calc(7% * var(--chrome-dim)))),rgb(10 16 48 / calc(55% * var(--chrome-dim)))}
+  :where(header,#index,.room[data-current] .info){-webkit-backdrop-filter:blur(24px) saturate(180%) brightness(calc(1.08 * var(--chrome-darken)));backdrop-filter:blur(24px) saturate(180%) brightness(calc(1.08 * var(--chrome-darken)))}
+  .room:not([data-current]) .info{background:var(--o-grain,none),linear-gradient(rgb(255 255 255 / calc(7% * var(--chrome-dim))),rgb(255 255 255 / calc(7% * var(--chrome-dim)))),rgb(10 16 48 / calc(78% * var(--chrome-dim)))}
   :where(header,.specimen,.info)>*{position:relative;z-index:1}
 
   header{z-index:20;width:min(1600px,calc(100% - 12px));margin:6px auto;padding:8px clamp(16px,3vw,32px);border-radius:22px}
@@ -62,7 +66,7 @@ html[data-theme="omega"]{
   .section-label,.card-title{color:var(--o-cyan)}
   .manual a{color:var(--o-ink-2)}
   .manual a:hover,.manual a:focus-visible{color:#fff}
-  .theme-toggle{border:0;color:var(--o-ink);background:linear-gradient(180deg,rgb(255 255 255 / 18%),rgb(255 255 255 / 3%));box-shadow:inset 0 0 0 1px var(--o-rim),inset 0 1px 0 rgb(255 255 255 / 40%),0 4px 12px rgb(0 0 0 / 40%)}
+  .theme-toggle{border:0;color:var(--o-ink);background:transparent;box-shadow:none}
   .theme-toggle:hover,.theme-toggle:focus-visible{color:#fff}
   a{color:var(--o-cyan)}
   .hero-subline{color:var(--o-ink)}
@@ -76,8 +80,8 @@ html[data-theme="omega"]{
     box-shadow:inset 0 0 0 1px var(--o-rim),inset 0 1px 0 rgb(255 255 255 / 40%),0 4px 12px rgb(0 0 0 / 40%);
     &:hover,&:focus-visible{color:#fff;background:linear-gradient(180deg,rgb(255 255 255 / 30%),rgb(56 225 255 / 12%));box-shadow:inset 0 0 0 1px #fff,inset 0 1px 0 rgb(255 255 255 / 60%),0 0 14px rgb(56 225 255 / 40%)}}
   .header-links{gap:6px}
-  a.header-link{color:var(--o-ink);background:linear-gradient(180deg,rgb(255 255 255 / 7%),rgb(255 255 255 / 2%)),rgb(6 10 34 / 62%)}
-  a.header-link:hover,a.header-link:focus-visible{color:#fff;background:linear-gradient(180deg,rgb(255 255 255 / 14%),rgb(56 225 255 / 6%)),rgb(6 10 34 / 62%)}
+  a.header-link,a.header-link:hover,a.header-link:focus-visible{color:var(--o-ink);background:transparent}
+  a.header-link:hover,a.header-link:focus-visible{color:#fff}
   #index{gap:6px}
   #index a[aria-current="true"]{color:#fff;background:linear-gradient(135deg,rgb(56 225 255 / 55%),rgb(91 61 245 / 85%));box-shadow:inset 0 0 0 1px #fff,inset 0 1px 0 rgb(255 255 255 / 70%)}
   .tip{background:rgb(10 16 48 / 97%);border:1px solid var(--o-rim);color:var(--o-ink);box-shadow:0 12px 32px rgb(0 0 0 / 60%);font-weight:500}
@@ -101,13 +105,16 @@ html[data-theme="omega"]{
 
   /* Language buttons: the flag fills the pill; a dark scrim keeps EN/SL readable, and a white ring marks the active one */
   .language-toggle::before{background:linear-gradient(180deg,rgb(255 255 255 / 20%),rgb(120 100 255 / 55%) 55%,rgb(30 136 229 / 62%))}
-  .language-toggle button{padding:0 14px;
-    &:has(.shield){padding-left:22px;padding-right:6px}
-    .flag{opacity:.9}
+  .language-toggle button{width:68px;height:46px;padding:0;
+    .flag{opacity:.72}
     .lang-face{background:rgb(4 6 15 / 94%)}
-    &[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #fff}
     .lang-sub{color:#D5DEF8}
-    &[aria-pressed="true"] .lang-sub{color:#fff}}
+    &[aria-pressed="true"] .lang-sub{color:#fff}
+    &[aria-pressed="true"]::before{box-shadow:inset 0 0 0 2px #fff,inset 0 1px 0 rgb(255 255 255 / 85%),inset 0 -10px 14px rgb(56 225 255 / 18%),0 6px 16px rgb(0 0 0 / 45%),0 0 12px rgb(56 225 255 / 22%)}}
+  .header-link::before,.theme-toggle::before,.language-toggle button::before{background:linear-gradient(180deg,rgb(255 255 255 / 48%),rgb(255 255 255 / 10%) 36%,transparent 52%),rgb(8 12 40 / 18%);-webkit-backdrop-filter:blur(10px) saturate(1.7);backdrop-filter:blur(10px) saturate(1.7);box-shadow:inset 0 1px 0 rgb(255 255 255 / 85%),inset 0 0 0 1px rgb(255 255 255 / 42%),inset 0 -10px 16px rgb(56 225 255 / 16%),0 6px 16px rgb(0 0 0 / 45%),0 0 12px rgb(56 225 255 / 20%)}
+  .header-link:hover::before,.header-link:focus-visible::before,.theme-toggle:hover::before,.theme-toggle:focus-visible::before{background:linear-gradient(180deg,rgb(255 255 255 / 62%),rgb(56 225 255 / 16%) 40%,transparent 58%),rgb(8 12 40 / 10%)}
+  .language-toggle button::before{background:linear-gradient(180deg,rgb(255 255 255 / 42%),transparent 40%),rgb(8 12 40 / 8%);-webkit-backdrop-filter:blur(3px) saturate(1.65);backdrop-filter:blur(3px) saturate(1.65);box-shadow:inset 0 1px 0 rgb(255 255 255 / 88%),inset 0 0 0 1px rgb(255 255 255 / 45%),inset 0 -8px 12px rgb(56 225 255 / 14%),0 4px 14px rgb(0 0 0 / 40%),0 0 10px rgb(56 225 255 / 18%)}
+  .language-toggle button:hover::before,.language-toggle button:focus-visible::before{background:linear-gradient(180deg,rgb(255 255 255 / 55%),rgb(56 225 255 / 12%) 42%,transparent 56%),rgb(8 12 40 / 4%)}
 
   /* Glass beads */
   input[type="radio"],input[type="checkbox"]{border:0;background:radial-gradient(circle at 32% 26%,rgb(255 255 255 / 55%),rgb(255 255 255 / 10%) 40%,rgb(8 12 40 / 85%) 78%);
@@ -158,7 +165,7 @@ html[data-theme="omega"]{
     :where(header,#index,.specimen,.info)::before{background:linear-gradient(135deg,rgb(255 255 255 / 35%),transparent 38%)}
   }
   @media (max-width:600px){
-    .language-toggle button:has(.shield){padding-left:18px;padding-right:6px}
+    .language-toggle button{width:68px;height:46px;padding:0}
     .o-nebula .n1{--c:rgb(91 61 245 / 14%)}
     .o-nebula .n2{--c:rgb(255 79 216 / 15%)}
     .o-nebula .n3{--c:rgb(56 225 255 / 14%)}

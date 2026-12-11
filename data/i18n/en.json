@@ -52,7 +52,7 @@
       "hook": "Words, no answers. Sets the content.",
       "what": "Not a real question, because respondents can't answer it. Used to address respondents at the start, or for explanations between questions.",
       "when": "Welcome text; a title before each new topic section.",
-      "stem": "Good morning! A few quick questions about how your day begins. There are no right answers, so just answer as you like.",
+      "stem": "Good morning! A few quick questions about how your day begins. There are no wrong answers, so just answer as you like.",
       "settings": {
         "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default" },
         "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Off" },

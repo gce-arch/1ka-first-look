@@ -42,8 +42,8 @@ Card format (Gregor's decision): title, one-line hook, what it is, when to use i
 | When to use | Welcome text; a title before each new topic section [H10]. | Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom [H10]. |
 | Key settings | 1) **Line after label** (EN help) / **Črta za nagovorom** (Privzeto) [S-01 osnovno; H10] · 2) **Question is mandatory** (EN help, H9) / **Vprašanje je obvezno** [S-01 osnovno] · 3) **Hide question for respondents** (my EN; the EN help H2 has "Hide the question for respondents") / **Skrij vprašanje za respondente** [S-01 napredno] | same, SL names as listed |
 
-- Example (EN): "Good morning! A few quick questions about how your day begins. There are no right answers, so just answer as you like."
-- Example (SL): "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Pravilnih odgovorov ni, zato odgovarjajte po svoje." ⚑ (formal "odgovarjajte" vs informal "odgovarjaj": decide the tone of address)
+- Example (EN): "Good morning! A few quick questions about how your day begins. There are no wrong answers, so just answer as you like."
+- Example (SL): "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Napačnih odgovorov ni, zato odgovarjajte po svoje." ⚑ (formal "odgovarjajte" vs informal "odgovarjaj": decide the tone of address)
 - Demo original: Q1 "01. Nagovor" / Q2 "Besedilo nagovora." [R pc_q02_nagovor.png]
 - ⚑ "Vprašanje je obvezno" on an intro text appears in S-01, but what a mandatory label means for the respondent is not documented on the pages I read. Consider dropping it from this card.
 
