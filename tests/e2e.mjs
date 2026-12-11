@@ -1,0 +1,906 @@
+// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the Mark III additions N1-N11).
+// Not part of the site: needs Node 18+, playwright-core and Chrome. Serve the repo first (python3 -m http.server 8123), then:
+//   PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs CHROME=/usr/bin/google-chrome node tests/e2e.mjs [id,id,...]
+// BASELINE_URL (optional) points at a server running the previous version; only O7 uses it.
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
+const BASE = process.env.BASE_URL || "http://localhost:8123";
+const BASELINE = process.env.BASELINE_URL || "";
+const ROOT = join(fileURLToPath(import.meta.url), "../..");
+const FILTER = process.argv[2] || "";
+const THEMES = ["omega", "midnight"];
+const IDS = ["intro", "single", "multi", "grid", "text", "number", "if"];
+const en = JSON.parse(readFileSync(join(ROOT, "data/i18n/en.json"), "utf8"));
+const sl = JSON.parse(readFileSync(join(ROOT, "data/i18n/sl.json"), "utf8"));
+const specimens = JSON.parse(readFileSync(join(ROOT, "data/specimens.json"), "utf8")).specimens;
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--no-sandbox"] });
+const results = [];
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const eq = (actual, expected, message) => check(JSON.stringify(actual) === JSON.stringify(expected), `${message}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+
+async function open({ hash = "", w = 1440, h = 900, reduced = false, init = null, dsf = 1, base = BASE } = {}) {
+  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dsf, reducedMotion: reduced ? "reduce" : "no-preference" });
+  const page = await context.newPage();
+  if (init) await page.addInitScript(init);
+  const errors = [];
+  const requests = [];
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", error => errors.push(String(error)));
+  page.on("request", request => requests.push({ url: request.url(), type: request.resourceType() }));
+  await page.goto(`${base}/${hash}`);
+  await page.waitForSelector("#gallery .specimen");
+  await page.waitForFunction(() => document.documentElement.dataset.theme !== "omega" || window.omega?.active);
+  await page.waitForTimeout(350);
+  return { page, context, errors, requests, close: () => context.close() };
+}
+
+const hashFor = (lang, theme, room = "") => `#${lang}${room ? `/${room}` : ""}/${theme}`;
+const allText = page => page.evaluate(() => document.body.innerText);
+const labels = page => page.evaluate(() => [...document.querySelectorAll("[aria-label]")].map(item => item.getAttribute("aria-label")));
+const mark = page => page.evaluate(() => { window.__marker = 1; });
+const noReload = async page => check(await page.evaluate(() => window.__marker === 1), "page was reloaded");
+const checked = (page, name) => page.evaluate(name => [...document.querySelectorAll(`input[name="${name}"]`)].findIndex(input => input.checked), name);
+const setLang = async (page, lang) => { await page.locator(`[data-focus="language-${lang}"]`).click(); await page.waitForTimeout(150); };
+const flat = (object, prefix = "") => Object.entries(object).flatMap(([key, value]) => typeof value === "object" ? flat(value, `${prefix}${key}.`) : [[`${prefix}${key}`, value]]);
+
+// Contrast: read colors, hide the text, screenshot, sample the pixels behind each element and report the worst ratio.
+const luminance = rgb => rgb.map(value => { const c = value / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+const parseColor = value => { const m = value.match(/[\d.]+/g).map(Number); return { rgb: m.slice(0, 3), alpha: m.length > 3 ? m[3] : 1 }; };
+
+async function samplePixels(page, rects) {
+  const base64 = (await page.screenshot()).toString("base64");
+  return page.evaluate(async ({ base64, rects }) => {
+    const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0);
+    const scale = bitmap.width / innerWidth;
+    return rects.map(rect => {
+      const samples = [];
+      for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) {
+        const x = Math.round((rect.x + 2 + (rect.w - 4) * (i + 0.5) / 7) * scale);
+        const y = Math.round((rect.y + 2 + (rect.h - 4) * (j + 0.5) / 3) * scale);
+        if (x < 0 || y < 0 || x >= bitmap.width || y >= bitmap.height) continue;
+        samples.push([...context.getImageData(x, y, 1, 1).data].slice(0, 3));
+      }
+      return samples;
+    });
+  }, { base64, rects });
+}
+
+async function contrastAudit(page, selectors, { icons = false } = {}) {
+  const hide = icons ? ".header-link svg,#index svg{visibility:hidden!important}" : "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important}";
+  const positions = await page.evaluate(() => [0, ...[...document.querySelectorAll(".room")].map(room => room.offsetTop + room.offsetHeight / 2 - innerHeight / 2), document.documentElement.scrollHeight]);
+  let worst = { margin: Infinity, ratio: Infinity, need: 4.5, what: "" };
+  let count = 0;
+  for (const top of positions) {
+    await page.evaluate(top => window.scrollTo({ top, behavior: "instant" }), top);
+    await page.waitForTimeout(950);
+    const found = await page.evaluate(({ selectors, icons }) => {
+      const out = [];
+      for (const element of document.querySelectorAll(selectors)) {
+        const rect = element.getBoundingClientRect();
+        if (rect.width < 4 || rect.height < 4 || rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) continue;
+        const style = getComputedStyle(element);
+        if (style.visibility === "hidden" || style.opacity === "0") continue;
+        const own = [...element.childNodes].some(child => child.nodeType === 3 && child.textContent.trim());
+        if (!icons && !own) continue;
+        const size = parseFloat(style.fontSize);
+        const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+        const colors = icons ? [...element.querySelectorAll("svg path,svg circle")].map(shape => shape.getAttribute("stroke") || shape.getAttribute("fill") || style.color).filter(color => color !== "none").map(color => color.toLowerCase() === "currentcolor" ? style.color : color) : [style.color];
+        let box = rect;
+        if (!icons) {
+          const range = document.createRange();
+          const node = [...element.childNodes].find(child => child.nodeType === 3 && child.textContent.trim());
+          range.selectNodeContents(node);
+          const lines = [...range.getClientRects()].filter(line => line.width > 2 && line.height > 2);
+          if (lines.length) box = lines[0];
+        }
+        const x = Math.max(box.left, 0), y = Math.max(box.top, 0);
+        if (y >= innerHeight || x >= innerWidth || box.bottom <= 0) continue;
+        out.push({ rect: { x, y, w: Math.min(box.right, innerWidth) - x, h: Math.min(box.bottom, innerHeight) - y }, colors, need: icons || large ? 3 : 4.5, what: `${element.tagName.toLowerCase()}.${element.className} "${element.textContent.trim().slice(0, 24)}"`.slice(0, 70) });
+      }
+      return out;
+    }, { selectors, icons });
+    if (!found.length) continue;
+    const style = await page.addStyleTag({ content: hide });
+    await page.waitForTimeout(80);
+    const samples = await samplePixels(page, found.map(item => item.rect));
+    await style.evaluate(node => node.remove());
+    found.forEach((item, index) => {
+      for (const css of item.colors) {
+        const color = css.startsWith("#") ? { rgb: [1, 3, 5].map(i => parseInt(css.slice(i, i + 2), 16)), alpha: 1 } : parseColor(css);
+        for (const bg of samples[index]) {
+          const rgb = color.rgb.map((value, i) => value * color.alpha + bg[i] * (1 - color.alpha));
+          const value = ratio(rgb, bg);
+          count++;
+          if (value - item.need < worst.margin) worst = { margin: value - item.need, ratio: value, need: item.need, what: `${item.what} fg ${rgb.map(Math.round)} bg ${bg}` };
+        }
+      }
+    });
+  }
+  return { ...worst, count };
+}
+
+const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.info h2,.hook,.type-caption,.section-label,.setting-main,.setting-sub,.setting-value,.setting-tag,.settings-note,.manual a,.card-number,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
+
+const tests = [];
+const test = (id, name, themes, fn) => tests.push({ id, name, themes, fn });
+
+// ---------- Mark I ----------
+test("1", "Seven rooms in order, no console errors", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  eq(await s.page.$$eval(".room", rooms => rooms.map(room => room.id)), IDS, "rooms");
+  eq(s.errors, [], "console errors");
+  await s.close();
+});
+
+test("2", "SL shows no English, answers survive an EN round trip", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  await s.page.locator("#single input[value='1']").check();
+  await setLang(s.page, "sl");
+  for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+  const body = (await allText(s.page)) + "\n" + (await labels(s.page)).join("\n");
+  const slFlat = new Map(flat(sl));
+  const leaked = flat(en).filter(([key, value]) => typeof value === "string" && value.length > 3 && !/^https?:|^\[/.test(value) && !key.endsWith(".url") && slFlat.get(key) !== value && body.includes(value)).map(([key]) => key);
+  eq(leaked, [], "English strings in SL mode");
+  eq(await checked(s.page, "single"), 1, "single answer after SL");
+  await setLang(s.page, "en");
+  eq(await checked(s.page, "single"), 1, "single answer after EN");
+  await s.close();
+});
+
+test("3", "Grid answers carry between PC and Phone, labels fully visible", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme, "grid") });
+    await s.page.locator('input[name="grid-0"][value="1"]').check();
+    await s.page.locator('input[name="grid-2"][value="2"]').check();
+    const fits = () => s.page.evaluate(() => ({ h: document.documentElement.scrollWidth <= innerWidth, cut: [...document.querySelectorAll("#grid th span, #grid label span, #grid legend")].filter(item => item.scrollWidth > item.clientWidth + 1).length }));
+    eq(await fits(), { h: true, cut: 0 }, `${lang} PC fit`);
+    await s.page.locator("#grid .pill-group button").nth(1).click();
+    await s.page.waitForTimeout(600);
+    eq([await checked(s.page, "grid-0"), await checked(s.page, "grid-2")], [1, 2], `${lang} phone answers`);
+    eq(await fits(), { h: true, cut: 0 }, `${lang} phone fit`);
+    await s.page.locator("#grid .pill-group button").first().click();
+    await s.page.waitForTimeout(600);
+    eq([await checked(s.page, "grid-0"), await checked(s.page, "grid-2")], [1, 2], `${lang} back to PC answers`);
+    await s.close();
+  }
+});
+
+test("4", "390 px: Phone by default, one column, no horizontal scroll", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 390, h: 844 });
+  check(await s.page.locator("#grid .phone-frame").count() === 1, "phone form missing");
+  eq(await s.page.evaluate(() => ({ scroll: document.documentElement.scrollWidth <= innerWidth, cols: [...document.querySelectorAll(".room")].every(room => getComputedStyle(room).gridTemplateColumns.split(" ").length === 1) })), { scroll: true, cols: true }, "layout");
+  await s.close();
+});
+
+test("5", "IF: Coffee preselected, each drink opens its own follow-up, aria-live", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme, "if") });
+  const open1 = () => s.page.$$eval("#if .reveal-content", items => items.map(item => item.dataset.followUp));
+  eq(await open1(), ["coffee"], "initial follow-up");
+  check(await s.page.locator('#if [aria-live="polite"]').count() === 1, "aria-live region missing");
+  await s.page.locator('#if input[name="if-driver"][value="1"]').check();
+  eq(await open1(), ["tea"], "tea follow-up");
+  await s.page.locator('#if input[name="if-driver"][value="3"]').check();
+  eq(await open1(), [], "Something else hides the follow-up");
+  await s.close();
+});
+
+test("6", "Multi ticks and Single replaces", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const boxes = s.page.locator('#multi input[type="checkbox"]');
+  for (const i of [0, 1, 2]) await boxes.nth(i).check();
+  await boxes.nth(1).uncheck();
+  eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(item => item.checked)), [true, false, true, false, false], "multi");
+  await s.page.locator('#single input[value="0"]').check();
+  await s.page.locator('#single input[value="2"]').check();
+  eq(await s.page.$$eval('#single input[type="radio"]', items => items.map(item => item.checked)), [false, false, true, false], "single");
+  await s.close();
+});
+
+test("7", "Layout toggle keeps answers", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  await s.page.locator('#single input[value="0"]').check();
+  await s.page.locator('#multi input[value="0"]').check();
+  for (const id of ["single", "multi"]) {
+    await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).nth(1).click();
+    check(await s.page.locator(`#${id} .options.horizontal`).count() === 1, `${id} not horizontal`);
+    await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).first().click();
+    check(await s.page.locator(`#${id} .options.horizontal`).count() === 0, `${id} not vertical`);
+  }
+  eq([await checked(s.page, "single"), await s.page.locator('#multi input[value="0"]').isChecked()], [0, true], "answers");
+  await s.close();
+});
+
+test("8", "Keyboard: Tab reaches every control with a visible ring, arrows move in radio groups", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const seen = new Set();
+  const ringless = [];
+  for (let i = 0; i < 200; i++) {
+    await s.page.keyboard.press("Tab");
+    const info = await s.page.evaluate(() => {
+      const e = document.activeElement;
+      const style = getComputedStyle(e);
+      return { key: e.dataset.focus || e.getAttribute("aria-label") || e.id || e.textContent.trim().slice(0, 20), ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2, tag: e.tagName };
+    });
+    if (seen.has(info.key) && info.tag === "BODY") break;
+    seen.add(info.key);
+    if (!info.ring && info.tag !== "BODY") ringless.push(info.key);
+  }
+  eq(ringless, [], "focus without ring");
+  for (const key of ["language-en", "language-sl", "theme-omega", "theme-midnight", "single-layout-vertical", "grid-device-pc", "text-lines-1", "text-answer", "number-answer", "if-driver-0"]) check(seen.has(key), `Tab never reached ${key}`);
+  check([...seen].filter(key => key.includes("opens in a new tab")).length >= 4 + 1, "header or manual links not reached");
+  await s.page.locator('input[name="single"]').first().focus();
+  await s.page.keyboard.press("ArrowDown");
+  eq(await checked(s.page, "single"), 1, "arrow key in radio group");
+  await s.close();
+});
+
+test("9", "Number hint", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme, "number") });
+  const input = s.page.locator("#number-answer");
+  const hidden = () => s.page.locator("#number-hint").isHidden();
+  await input.fill("1990"); check(await hidden(), "hint at 1990");
+  await input.fill("19901"); check(!(await hidden()), "no hint at 19901");
+  await input.fill("1990"); check(await hidden(), "hint stays at 1990");
+  await s.close();
+});
+
+test("10", "Text size toggle keeps the text", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme, "text") });
+  await s.page.locator("#text-answer").fill("a slow sunny morning");
+  await s.page.locator("#text .pill-group:not(.level-toggle) button").first().click();
+  eq(await s.page.$eval("#text-answer", item => [item.rows, item.value]), [1, "a slow sunny morning"], "1 line");
+  await s.page.locator("#text .pill-group:not(.level-toggle) button").nth(1).click();
+  eq(await s.page.$eval("#text-answer", item => [item.rows, item.value]), [3, "a slow sunny morning"], "3 lines");
+  await s.close();
+});
+
+const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [3, 3], if: [3, 5] };
+test("11", "Reduced motion, info cards, footer", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), reduced: true });
+  eq(await s.page.$$eval(".info .type-caption", items => items.map(item => item.textContent.replace(/^in 1KA:\s*/, ""))), specimens.map(item => item.slType), "type names");
+  for (const id of IDS) {
+    const basic = await s.page.locator(`#${id} .settings li`).count();
+    await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+    eq([basic, await s.page.locator(`#${id} .settings li`).count()], ROWS[id], `${id} rows`);
+  }
+  eq(await s.page.$$eval("footer p:first-child a", links => links.map(link => link.href)), ["https://www.1ka.si/", "https://1ka.arnes.si/index.php?lang_id=2"], "footer links");
+  eq(await s.page.evaluate(() => document.getAnimations().filter(animation => animation.effect.getTiming().duration > 100).length), 0, "animations longer than 100 ms");
+  await s.close();
+});
+
+// ---------- Mark II ----------
+test("M1", "Hero numbers, no overflow, rail clear of text", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    for (const [w, h] of [[1024, 768], [1280, 800], [1440, 900], [390, 844]]) {
+      const s = await open({ hash: hashFor(lang, theme), w, h });
+      const r = await s.page.evaluate(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const h1 = rect("h1"), card = rect("#intro .specimen"), hero = rect("#hero");
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector("#intro .intro-copy"));
+        const rail = document.querySelector("#index");
+        const fixed = getComputedStyle(rail).position === "fixed";
+        const overlap = fixed && [...rail.querySelectorAll("a")].some(a => { const b = a.getBoundingClientRect(); return ["h1", ".hero-subline", ".scroll-cue"].some(sel => { const t = rect(sel); return b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top; }); });
+        const brands = [...document.querySelectorAll("body *")].filter(item => item.children.length === 0 && item.textContent.trim() === document.title && item.getBoundingClientRect().top < card.top).length;
+        return { h1In: h1.left >= 0 && h1.right <= innerWidth, noScroll: document.documentElement.scrollWidth <= innerWidth, overlap, cardTop: card.top, cardBottom: card.bottom, heroBottom: hero.bottom, firstLineBottom: range.getClientRects()[0].bottom, brands };
+      });
+      const where = `${lang} ${w}x${h}`;
+      check(r.h1In && r.noScroll && !r.overlap, `${where}: ${JSON.stringify(r)}`);
+      eq(r.brands, 1, `${where} site name count`);
+      if (w === 1440) check(r.cardBottom <= h && r.heroBottom <= 300, `${where} intro card bottom ${r.cardBottom}, hero bottom ${r.heroBottom}`);
+      if (w === 390) check(r.cardTop <= 620 && r.firstLineBottom <= h && r.heroBottom <= 260, `${where} card top ${r.cardTop}, first line bottom ${r.firstLineBottom}, hero bottom ${r.heroBottom}`);
+      await s.close();
+    }
+  }
+});
+
+test("M2", "Wording, no 'question types'", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme) });
+    const data = lang === "en" ? en : sl;
+    const body = (await allText(s.page)) + (await labels(s.page)).join("\n");
+    for (const key of ["hero", "subline", "scroll"]) check(body.includes(data.ui[key]), `${lang} missing ${key}`);
+    eq(await s.page.getAttribute("#index", "aria-label"), data.ui.navigation, `${lang} nav label`);
+    check(!/question types|tipi vprašanj/i.test(body), `${lang} still says question types`);
+    await s.close();
+  }
+});
+
+test("M3", "Settings names", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  for (const id of IDS) {
+    await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+    for (const row of await s.page.locator(`#${id} .settings li`).all()) {
+      check(await row.locator(".setting-main").count() === 1 && (await row.locator(".setting-sub").innerText()).startsWith("in 1KA:"), `EN row without in 1KA: in ${id}`);
+    }
+  }
+  await setLang(s.page, "sl");
+  for (const id of IDS) {
+    await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+    const entries = Object.values(sl.spec[id].settings);
+    for (const row of await s.page.locator(`#${id} .settings .setting-name`).all()) {
+      const name = await row.innerText();
+      check(entries.some(entry => entry.nameSl === name) && await row.locator(".setting-sub").count() === 0, `SL row ${name} in ${id}`);
+      check(!entries.some(entry => entry.nameEn === name && entry.nameEn !== entry.nameSl), `English name in SL ${id}: ${name}`);
+    }
+  }
+  await s.close();
+});
+
+test("M4", "Layout value follows the toggle", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const data = lang === "en" ? en : sl;
+    const s = await open({ hash: hashFor(lang, theme) });
+    for (const id of ["single", "multi"]) {
+      await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).nth(1).click();
+      check((await s.page.locator(`#${id} .settings`).innerText()).includes(data.spec[id].settings.layout.value.horizontal), `${lang} ${id} horizontal value`);
+      await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).first().click();
+      check((await s.page.locator(`#${id} .settings`).innerText()).includes(data.spec[id].settings.layout.value.vertical), `${lang} ${id} vertical value`);
+    }
+    await s.close();
+  }
+});
+
+const LINKS = {
+  en: { oneka: "https://www.1ka.si/d/en", panel: "https://panel.1ka.si/en/", cdi: "https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics", websm: "https://websm.org/" },
+  sl: { oneka: "https://www.1ka.si", panel: "https://panel.1ka.si/", cdi: "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko", websm: "https://websm.org/" }
+};
+const LABELS = {
+  en: { oneka: "1KA", panel: "1KA Panel", cdi: "Centre for Social Informatics (CDI)", websm: "WebSM" },
+  sl: { oneka: "1KA", panel: "1KA panel", cdi: "Center za družboslovno informatiko (CDI)", websm: "WebSM" }
+};
+const NEW_TAB = { en: " (opens in a new tab)", sl: " (odpre se v novem zavihku)" };
+const norm = url => new URL(url).href;
+
+test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign requests", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  await mark(s.page);
+  for (const lang of ["en", "sl", "en"]) {
+    if (lang !== (await s.page.evaluate(() => document.documentElement.lang))) await setLang(s.page, lang);
+    const links = await s.page.$$eval(".header-link", items => items.map(item => ({ href: item.href, label: item.getAttribute("aria-label"), tip: item.querySelector(".tip").textContent, target: item.target, rel: item.rel, svg: !!item.querySelector("svg"), img: !!item.querySelector("img") })));
+    eq(links.map(item => item.href), Object.values(LINKS[lang]).map(norm), `${lang} hrefs`);
+    eq(links.map(item => item.label), Object.values(LABELS[lang]).map(label => label + NEW_TAB[lang]), `${lang} labels`);
+    check(links.every(item => item.tip === item.label && item.target === "_blank" && /noopener/.test(item.rel) && item.svg && !item.img), `${lang} link attributes`);
+  }
+  await noReload(s.page);
+  await s.page.locator(".header-link").nth(2).hover();
+  await s.page.waitForTimeout(350);
+  eq(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity), "1", "tooltip on hover");
+  await s.page.mouse.move(5, 300);
+  await s.page.goto(`${BASE}/${hashFor("en", theme)}`);
+  await s.page.reload();
+  await s.page.waitForSelector(".specimen");
+  for (let i = 0; i < 12 && !(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)"))); i++) await s.page.keyboard.press("Tab");
+  check(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)")), "Tab did not reach the links");
+  await s.page.waitForTimeout(800);
+  eq(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity), "1", "tooltip on keyboard focus");
+  const foreign = s.requests.filter(request => /^https?:/.test(request.url) && new URL(request.url).host !== new URL(BASE).host);
+  eq(foreign, [], "foreign requests");
+  eq(s.requests.filter(request => /\.(svg|ico|png|jpe?g|gif|webp)(\?|$)/.test(request.url)), [], "icon files requested");
+  await s.page.reload();
+  await s.page.waitForSelector(".specimen");
+  const tabs = [];
+  for (let i = 0; i < 9; i++) { await s.page.keyboard.press("Tab"); tabs.push(await s.page.evaluate(() => document.activeElement.dataset.focus || document.activeElement.className.split(" ").at(-1))); }
+  const at = prefix => tabs.findIndex(item => item.startsWith(prefix));
+  check(at("language") >= 0 && at("theme") > at("language") && at("link-") > at("theme"), `Tab order language, theme, links: ${tabs}`);
+  await s.close();
+});
+
+test("M6", "Footer lines and links", THEMES, async theme => {
+  const expected = {
+    en: ["Unofficial beta demo, provided as is, without guarantees. For real surveys, use 1KA or 1KA Arnes.", "Elements as implemented in 1KA, developed at the University of Ljubljana, Faculty of Social Sciences, Centre for Social Informatics."],
+    sl: ["Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite 1KA ali 1KA Arnes.", "Elementi, kot so izvedeni v orodju 1KA, razvitem na Univerzi v Ljubljani, Fakulteti za družbene vede, Centru za družboslovno informatiko."]
+  };
+  const hrefs = {
+    en: [["https://www.1ka.si", "https://1ka.arnes.si/index.php?lang_id=2"], ["https://www.1ka.si", "https://www.uni-lj.si/en", "https://www.fdv.uni-lj.si/en", LINKS.en.cdi]],
+    sl: [["https://www.1ka.si", "https://1ka.arnes.si"], ["https://www.1ka.si", "https://www.uni-lj.si/", "https://www.fdv.uni-lj.si/", LINKS.sl.cdi]]
+  };
+  const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme) });
+    eq(await s.page.$$eval("footer p:nth-child(-n+2)", items => items.map(item => item.textContent)), expected[lang], `${lang} footer text`);
+    eq(await s.page.$$eval("footer p:nth-child(-n+2)", items => items.map(item => [...item.querySelectorAll("a")].map(link => link.href))), hrefs[lang].map(list => list.map(norm)), `${lang} footer hrefs`);
+    for (const line of [en.ui.disclaimer, en.ui.credit, sl.ui.disclaimer, sl.ui.credit]) check(readme.includes(line), `README lacks ${line.slice(0, 30)}`);
+    await s.close();
+  }
+  check(!/question types|tipi vprašanj/i.test(readme), "README says question types");
+});
+
+test("M7", "Default tags", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const tags = () => s.page.$$eval(".setting-tag", items => items.map(item => item.textContent));
+  eq(await tags(), ["default", "default", "default"], "Basic tags with single vertical (intro line, single layout, grid header)");
+  await s.page.locator("#single .pill-group:not(.level-toggle) button").nth(1).click();
+  eq((await tags()).length, 2, "Basic tags with single horizontal");
+  await s.page.locator("#single .pill-group:not(.level-toggle) button").first().click();
+  for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+  eq(await tags(), ["default", "default"], "Advanced tags (grid optimization on desktop and mobile)");
+  await setLang(s.page, "sl");
+  eq(await tags(), ["privzeto", "privzeto"], "SL tag text");
+  check(specimens.every(item => item.settings.every(setting => typeof setting.isDefault === "boolean")), "isDefault missing");
+  eq(specimens.flatMap(item => item.settings.filter(setting => setting.isDefault).map(setting => `${item.id}.${setting.key}`)), ["intro.line", "single.layout", "grid.repeatHeader", "grid.adaptPc", "grid.adaptMobile"], "isDefault rows");
+  await s.close();
+});
+
+test("M8", "Settings level toggle: two separate lists", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const names = id => s.page.$$eval(`#${id} .settings .setting-main`, items => items.map(item => item.textContent));
+  for (const id of IDS) {
+    const basic = await names(id);
+    eq(basic.length, ROWS[id][0], `${id} basic rows`);
+    await s.page.locator(`#${id} .level-toggle button`).nth(1).focus();
+    await s.page.keyboard.press("Enter");
+    const second = await names(id);
+    eq(second.length, ROWS[id][1], `${id} second-tab rows`);
+    eq(second.filter(name => basic.includes(name)), [], `${id}: the second tab must not repeat Basic rows`);
+  }
+  eq(await s.page.locator("#if .settings-note").count(), 0, "the old IF note is gone");
+  await s.page.locator("#grid .pill-group:not(.level-toggle) button").nth(1).click();
+  await setLang(s.page, "sl");
+  await s.page.locator(`[data-focus='theme-${theme === "omega" ? "midnight" : "omega"}']`).click();
+  await s.page.waitForTimeout(300);
+  for (const id of IDS) check(await s.page.locator(`#${id} .level-toggle button`).nth(1).getAttribute("aria-pressed") === "true", `${id} level lost`);
+  await s.close();
+});
+
+test("M9", "Element icons", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme) });
+    const data = lang === "en" ? en : sl;
+    const icons = await s.page.$$eval("#index a", items => items.map(item => ({ label: item.getAttribute("aria-label"), tip: item.querySelector(".tip").textContent, svg: !!item.querySelector("svg"), size: [item.offsetWidth, item.offsetHeight] })));
+    eq(icons.map(item => item.label), IDS.map(id => data.spec[id].title), `${lang} labels`);
+    check(icons.every(item => item.tip === item.label && item.svg && item.size[0] >= 44 && item.size[1] >= 44), `${lang} icon details`);
+    eq(await s.page.locator("img").count(), 0, "img elements");
+    await s.page.locator("#index a").nth(3).click();
+    await s.page.waitForTimeout(2200);
+    eq(await s.page.evaluate(() => location.hash), `#${lang}/grid/${theme}`.replace(/\/omega$/, ""), "hash after click");
+    eq(await s.page.$eval("#index a[aria-current]", item => item.dataset.room), "grid", "aria-current");
+    await s.close();
+  }
+});
+
+// ---------- Omega ----------
+test("O1", "Switch and deep links; Omega is the default", ["-"], async () => {
+  const s = await open({ hash: "" });
+  eq(await s.page.evaluate(() => document.documentElement.dataset.theme), "omega", "default theme");
+  await mark(s.page);
+  await s.page.locator('#single input[value="2"]').check();
+  await s.page.locator("[data-focus='theme-midnight']").click();
+  await s.page.waitForTimeout(500);
+  eq(await s.page.evaluate(() => document.documentElement.dataset.theme ?? "midnight"), "midnight", "after click");
+  eq(await checked(s.page, "single"), 2, "answer kept");
+  await noReload(s.page);
+  await setLang(s.page, "sl");
+  eq(await s.page.evaluate(() => location.hash), "#sl/midnight", "hash after language switch in Midnight");
+  await s.page.locator("[data-focus='theme-omega']").click();
+  await s.page.waitForTimeout(500);
+  eq(await s.page.evaluate(() => [document.documentElement.dataset.theme, location.hash]), ["omega", "#sl"], "back to Omega");
+  await s.close();
+  for (const [hash, theme, lang, room] of [["#sl/midnight", "midnight", "sl", ""], ["#sl/omega", "omega", "sl", ""], ["#en/grid/omega", "omega", "en", "grid"], ["#sl/grid", "omega", "sl", "grid"], ["#en/grid/midnight", "midnight", "en", "grid"], ["#sl", "omega", "sl", ""]]) {
+    const t = await open({ hash });
+    await t.page.waitForTimeout(1800);
+    const r = await t.page.evaluate(() => ({ theme: document.documentElement.dataset.theme ?? "midnight", lang: document.documentElement.lang, top: Math.round(document.querySelector("#grid").getBoundingClientRect().top) }));
+    eq([r.theme, r.lang], [theme, lang], `deep link ${hash}`);
+    if (room) check(Math.abs(r.top) < 60, `${hash} not scrolled to the room (${r.top})`);
+    await t.close();
+  }
+});
+
+test("O2", "Glass anatomy", ["omega"], async () => {
+  const s = await open({ hash: "#en/single/omega" });
+  const r = await s.page.evaluate(() => {
+    const pane = selector => {
+      const element = document.querySelector(selector);
+      const style = getComputedStyle(element);
+      return { blur: parseFloat((style.backdropFilter.match(/blur\(([\d.]+)px/) || [])[1]), before: getComputedStyle(element, "::before").content !== "none", after: getComputedStyle(element, "::after").content !== "none", glow: style.boxShadow.includes("inset") };
+    };
+    return { header: pane("header"), specimen: pane(".room[data-current] .specimen"), info: pane(".room[data-current] .info"), layers: [".o-void", ".o-nebula", ".o-aurora", "canvas.o-stars", ".o-vig"].map(selector => !!document.querySelector(`.o-bg ${selector}`)) };
+  });
+  for (const key of ["header", "specimen", "info"]) check(r[key].blur >= 20 && r[key].blur <= 28 && r[key].before && r[key].after && r[key].glow, `${key}: ${JSON.stringify(r[key])}`);
+  eq(r.layers, [true, true, true, true, true], "backdrop layers");
+  await s.close();
+});
+
+test("O3", "Contrast of text on the real page background", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const result = await contrastAudit(s.page, TEXT_SELECTORS);
+  console.log(`      O3 ${theme}: lowest ${result.ratio.toFixed(2)}:1 (needs ${result.need}) on ${result.what}, ${result.count} samples`);
+  check(result.ratio >= result.need, `lowest ${result.ratio.toFixed(2)} < ${result.need} on ${result.what}`);
+  await s.close();
+});
+
+test("O4", "Reduced motion", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), reduced: true });
+  await s.page.waitForTimeout(1200);
+  const r = await s.page.evaluate(() => {
+    const long = value => value.split(",").some(item => parseFloat(item) * (item.trim().endsWith("ms") ? 1 : 1000) > 100);
+    const bad = [];
+    for (const element of document.querySelectorAll("*")) for (const pseudo of [null, "::before", "::after"]) {
+      const style = getComputedStyle(element, pseudo);
+      if (style.animationName !== "none" && long(style.animationDuration)) bad.push(element.className);
+      if (long(style.transitionDuration)) bad.push(element.className);
+    }
+    return { bad: [...new Set(bad)], running: document.getAnimations().filter(animation => animation.effect.getTiming().duration > 100).length, omega: window.omega ? { running: window.omega.running, draws: window.omega.draws } : null };
+  });
+  eq(r.bad, [], "long animation/transition");
+  eq(r.running, 0, "running long animations");
+  if (theme === "omega") check(r.omega.running === false && r.omega.draws >= 1 && r.omega.draws <= 3, `canvas ${JSON.stringify(r.omega)}`);
+  await s.close();
+});
+
+test("O5", "Backdrop-filter budget, canvas pause, Midnight runs no Omega", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const counts = [];
+  for (const fraction of [0, 0.2, 0.45, 0.7, 1]) {
+    await s.page.evaluate(fraction => window.scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * fraction, behavior: "instant" }), fraction);
+    await s.page.waitForTimeout(300);
+    counts.push(await s.page.evaluate(() => [...document.querySelectorAll("body *")].filter(element => { const style = getComputedStyle(element); const rect = element.getBoundingClientRect(); return style.backdropFilter !== "none" && rect.bottom > 0 && rect.top < innerHeight && rect.width > 0; }).length));
+  }
+  check(counts.every(count => count <= 4), `backdrop elements ${counts}`);
+  if (theme === "omega") {
+    check(await s.page.evaluate(() => window.omega.running), "canvas not running");
+    await s.page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+    const hidden = await s.page.evaluate(() => ({ running: window.omega.running, pauses: window.omega.pauses }));
+    eq([hidden.running, hidden.pauses >= 1], [false, true], "hidden pauses canvas");
+    await s.page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
+    check(await s.page.evaluate(() => window.omega.running), "canvas did not resume");
+  } else {
+    eq(await s.page.evaluate(() => [!!window.omega, document.querySelectorAll("canvas, .o-bg").length]), [false, 0], "Omega work in Midnight");
+    check(!s.requests.some(request => request.url.endsWith("omega.js")), "omega.js requested in Midnight");
+  }
+  console.log(`      O5 ${theme}: backdrop elements per scroll position ${counts}`);
+  await s.close();
+});
+
+test("O6", "Backdrop-filter forced off stays readable; Tab reaches every icon", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  await s.page.addStyleTag({ content: "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}" });
+  const result = await contrastAudit(s.page, TEXT_SELECTORS);
+  console.log(`      O6 ${theme}: lowest ${result.ratio.toFixed(2)}:1 without backdrop-filter`);
+  check(result.ratio >= result.need, `lowest ${result.ratio.toFixed(2)} on ${result.what}`);
+  await s.page.evaluate(() => window.scrollTo(0, 0));
+  const seen = new Set();
+  for (let i = 0; i < 80; i++) { await s.page.keyboard.press("Tab"); seen.add(await s.page.evaluate(() => document.activeElement.getAttribute("aria-label") || "")); }
+  for (const id of IDS) check(seen.has(en.spec[id].title), `rail icon ${id} unreachable`);
+  await s.close();
+});
+
+test("O7", "Midnight parity: the six unchanged cards match the previous version (DOM and computed styles)", ["midnight"], async theme => {
+  if (!BASELINE) throw Object.assign(new Error("BASELINE_URL not set"), { notRun: true });
+  const diffs = [];
+  const signature = id => {
+    const props = ["color", "backgroundColor", "fontFamily", "fontSize", "fontWeight", "lineHeight", "padding", "margin", "border", "borderRadius", "boxShadow", "display", "gridTemplateColumns", "flexDirection", "gap", "textTransform", "letterSpacing"];
+    const card = document.querySelector(`#${id} .specimen`);
+    return [card, ...card.querySelectorAll("*")].map(element => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return [element.tagName, element.className, element.children.length ? "" : element.textContent, Math.round(rect.width), Math.round(rect.height), ...props.map(prop => style[prop])].join("|");
+    });
+  };
+  for (const lang of ["en", "sl"]) for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const sigs = [];
+    for (const base of [BASELINE, BASE]) {
+      const s = await open({ hash: `#${lang}/${base === BASE ? theme : ""}`.replace(/\/$/, ""), w, h, base, reduced: true });
+      const row = {};
+      for (const id of ["intro", "single", "multi", "grid", "text", "number"]) row[id] = await s.page.evaluate(signature, id);
+      sigs.push(row);
+      await s.close();
+    }
+    for (const id of Object.keys(sigs[0])) {
+      const [old, now] = [sigs[0][id], sigs[1][id]];
+      const at = old.findIndex((line, index) => line !== now[index]);
+      if (old.length !== now.length || at >= 0) diffs.push(`${lang} ${w} ${id}: ${at >= 0 ? `old ${old[at].slice(0, 90)} / new ${(now[at] || "").slice(0, 90)}` : "element count"}`);
+    }
+  }
+  eq(diffs, [], "specimen cards that differ from main");
+});
+
+test("O8", "Hard rules in the repository", ["repo"], async () => {
+  const files = [];
+  const walk = directory => { for (const name of readdirSync(directory)) { if ([".git", "docs", "fonts", "node_modules"].includes(name)) continue; const path = join(directory, name); if (statSync(path).isDirectory()) walk(path); else files.push(path); } };
+  walk(ROOT);
+  const own = files.filter(file => /\.(js|html|css)$/.test(file) && !file.includes("/tests/"));
+  const forbidden = /innerHTML|\beval\(|new Function|localStorage|sessionStorage|document\.cookie|outerHTML|insertAdjacentHTML/;
+  eq(own.filter(file => forbidden.test(readFileSync(file, "utf8"))).map(file => relative(ROOT, file)), [], "forbidden APIs");
+  eq(own.filter(file => /(src=|@import|url\()\s*["']?https?:|fetch\(\s*["']https?:/.test(readFileSync(file, "utf8"))).map(file => relative(ROOT, file)), [], "external resources");
+  eq(files.filter(file => /\.(png|jpe?g|gif|webp|svg|ico)$|logo|screenshot/i.test(file)).map(file => relative(ROOT, file)), [], "image or logo files");
+});
+
+// ---------- Mark III additions ----------
+test("N1", "Omega polish: 12 px grid padding, intro card above the fold, Midnight unchanged", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    for (const [w, h] of [[1280, 800], [1440, 900], [390, 844]]) {
+      const s = await open({ hash: hashFor(lang, theme), w, h });
+      if (w === 390) await s.page.locator("#grid .pill-group:not(.level-toggle) button").first().click();
+      const r = await s.page.evaluate(() => {
+        const card = document.querySelector("#intro .specimen").getBoundingClientRect();
+        const cells = [...document.querySelectorAll("#grid .grid-table thead th, #grid .grid-table tbody th")];
+        return { top: card.top, bottom: card.bottom, left: Math.min(...cells.map(cell => parseFloat(getComputedStyle(cell).paddingLeft))), right: Math.min(...cells.map(cell => parseFloat(getComputedStyle(cell).paddingRight))), cut: [...document.querySelectorAll("#grid th span, #grid th")].filter(item => item.scrollWidth > item.clientWidth + 1).length, scroll: document.documentElement.scrollWidth <= innerWidth };
+      });
+      if (theme === "omega") check(r.left >= 12 && r.right >= 12 && r.cut === 0 && r.scroll, `${lang} ${w}: padding ${r.left}/${r.right}, cut ${r.cut}, scroll ${r.scroll}`);
+      else check(r.left < 12, `Midnight padding changed at ${w}: ${r.left}`);
+      if (w >= 1280) check(r.bottom <= h && r.top >= 0, `${lang} ${w}x${h} card ${r.top}-${r.bottom}`);
+      if (w === 390) check(r.top <= 620 && r.scroll, `${lang} 390 card top ${r.top}`);
+      await s.close();
+    }
+  }
+});
+
+test("N2", "Manual links in every info card and once in the footer", THEMES, async theme => {
+  const urls = { sl: "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", en: "https://www.oneclicksurvey.com/d/help/manuals/question-types" };
+  const s = await open({ hash: hashFor("en", theme) });
+  await mark(s.page);
+  for (const lang of ["en", "sl", "en"]) {
+    if (lang !== (await s.page.evaluate(() => document.documentElement.lang))) await setLang(s.page, lang);
+    const data = lang === "en" ? en : sl;
+    const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info").lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
+    eq(links.length, 8, `${lang} link count`);
+    eq([links.filter(item => item.inInfo).length, links.filter(item => item.inFooter).length], [7, 1], `${lang} placement`);
+    check(links.every(item => item.href === norm(urls[lang]) && item.target === "_blank" && /noopener/.test(item.rel) && item.text === data.ui.manual.label && item.label === data.ui.manual.label + NEW_TAB[lang] && item.last && item.size <= 15), `${lang} link details ${JSON.stringify(links[0])}`);
+    check(!/question types|tipi vprašanj/i.test(links.map(item => item.text).join()), "manual text says question types");
+  }
+  await noReload(s.page);
+  await s.close();
+});
+
+test("N3", "IF room: Coffee preselected, one follow-up per drink, None of the above hides all", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const data = (lang === "en" ? en : sl).spec.if;
+    const s = await open({ hash: hashFor(lang, theme, "if") });
+    const visible = () => s.page.$$eval("#if .reveal-content", items => items.map(item => ({ key: item.dataset.followUp, badge: item.querySelector(".if-badge").textContent, stem: item.querySelector("legend").textContent, options: [...item.querySelectorAll(".option-label span")].map(span => span.textContent), other: item.querySelectorAll(".other-input").length })));
+    const drink = index => s.page.locator(`#if input[name="if-driver"][value="${index}"]`);
+    eq(await s.page.$$eval('#if input[name="if-driver"] ~ span', items => items.map(item => item.textContent)), data.options, `${lang} drink options`);
+    eq(await drink(0).isChecked(), true, "Coffee preselected on a fresh load");
+    const fresh = await visible();
+    eq(fresh.map(item => item.key), ["coffee"], "fresh load follow-ups");
+    check(await s.page.locator("#if .reveal-content").isVisible(), "Coffee follow-up not visible");
+    eq(fresh[0], { key: "coffee", badge: "IF (1) Q1 = [1]", stem: data.revealed.coffee.stem, options: data.revealed.coffee.options, other: 1 }, "coffee content");
+    for (const [index, key, badge] of [[1, "tea", "IF (2) Q1 = [2]"], [2, "water", "IF (3) Q1 = [3]"], [0, "coffee", "IF (1) Q1 = [1]"]]) {
+      await drink(index).check();
+      eq(await visible(), [{ key, badge, stem: data.revealed[key].stem, options: data.revealed[key].options, other: 1 }], `${lang} ${key} follow-up`);
+    }
+    for (const index of [3, 4]) { await drink(index).check(); eq(await visible(), [], `${lang} option ${index + 1} must hide every follow-up`); }
+    await drink(1).check();
+    await s.page.locator('input[name="if-follow-tea"]').nth(3).check();
+    await s.page.locator("#if .other-input").fill("rooibos");
+    await drink(2).check();
+    await s.page.locator('input[name="if-follow-water"]').nth(0).check();
+    await drink(1).check();
+    eq([await checked(s.page, "if-follow-tea"), await s.page.locator("#if .other-input").inputValue()], [3, "rooibos"], "tea answer kept");
+    await setLang(s.page, lang === "en" ? "sl" : "en");
+    eq([await checked(s.page, "if-follow-tea"), await s.page.locator("#if .other-input").inputValue()], [3, "rooibos"], "tea answer kept after language switch");
+    await s.close();
+  }
+  const exact = {
+    en: { tea: ["What kind of tea do you usually drink?", ["Black tea", "Green tea", "Herbal or fruit tea", "Other (please specify)"]], water: ["What kind of water do you usually drink?", ["Still", "Sparkling", "Flavored", "Other (please specify)"]], none: "None of the above" },
+    sl: { tea: ["Kakšen čaj običajno pijete?", ["Črni čaj", "Zeleni čaj", "Zeliščni ali sadni čaj", "Drugo (dopišite)"]], water: ["Kakšno vodo običajno pijete?", ["Negazirano", "Gazirano", "Z okusom", "Drugo (dopišite)"]], none: "Nič od navedenega" }
+  };
+  for (const lang of ["en", "sl"]) {
+    const data = (lang === "en" ? en : sl).spec.if;
+    eq([data.revealed.tea.stem, data.revealed.tea.options], exact[lang].tea, `${lang} tea strings`);
+    eq([data.revealed.water.stem, data.revealed.water.options], exact[lang].water, `${lang} water strings`);
+    eq(data.options.at(-1), exact[lang].none, `${lang} last option`);
+  }
+});
+
+test("N4", "WebSM icon", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, "sl");
+    const link = s.page.locator(".header-link").nth(3);
+    eq(await link.getAttribute("href"), "https://websm.org/", `${lang} href`);
+    const label = lang === "en" ? "WebSM (opens in a new tab)" : "WebSM (odpre se v novem zavihku)";
+    eq([await link.getAttribute("aria-label"), await link.locator(".tip").textContent(), await link.getAttribute("target")], [label, label, "_blank"], `${lang} label`);
+    check(await link.locator("svg").count() === 1 && await link.locator("img").count() === 0 && (await link.boundingBox()).width >= 44, "glyph or target size");
+  }
+  eq(await s.page.locator(".header-link").count(), 4, "link count");
+  await s.close();
+});
+
+test("N5", "Omega grain: made in code, DPR-sharp, no extra backdrop layers", THEMES, async theme => {
+  for (const dsf of [1, 2]) {
+    const s = await open({ hash: hashFor("en", theme), dsf });
+    if (theme === "omega") await s.page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--o-grain"), null, { timeout: 5000 });
+    const r = await s.page.evaluate(async () => {
+      const grain = getComputedStyle(document.documentElement).getPropertyValue("--o-grain").trim();
+      const pane = getComputedStyle(document.querySelector(".specimen"));
+      let natural = null;
+      const url = grain.match(/url\("?([^")]+)/)?.[1];
+      if (url) { const image = new Image(); image.src = url; await image.decode(); natural = image.naturalWidth; }
+      return { grain: !!grain, natural, size: grain.match(/\/([\d.]+)px/)?.[1], paneLayer: pane.backgroundImage.includes("blob:") };
+    });
+    if (theme === "omega") {
+      check(r.grain && r.paneLayer, `grain missing ${JSON.stringify(r)}`);
+      eq([r.natural, Number(r.size)], [128 * dsf, 128], `tile pixels vs CSS size at DPR ${dsf}`);
+    } else check(!r.grain && !r.paneLayer, "grain present in Midnight");
+    await s.close();
+  }
+});
+
+test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active marked", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const info = await s.page.evaluate(() => [...document.querySelectorAll(".language-toggle button")].map(button => ({ name: button.querySelector(".lang-code").textContent, sub: button.querySelector(".lang-sub").textContent, subHidden: button.querySelector(".lang-sub").getAttribute("aria-hidden"), flag: !!button.querySelector("svg.flag"), fills: [...button.querySelectorAll("svg.flag rect")].map(rect => rect.getAttribute("fill")), below: button.querySelector(".lang-sub").getBoundingClientRect().top >= button.querySelector(".lang-code").getBoundingClientRect().bottom - 1, text: button.textContent })));
+  eq(info.map(item => [item.name, item.sub, item.subHidden, item.flag, item.below]), [["EN", "US", "true", true, true], ["SL", "SI", "true", true, true]], "button structure");
+  check(info[0].fills.length >= 8 && info[0].fills.includes("#3F5FD0") && info[0].fills.includes("#E0364C"), "EN stripes and canton");
+  eq(info[1].fills, ["#FFFFFF", "#3F5FD0", "#E0364C"], "SL bands");
+  check(!/[^\x20-\x7E]/.test(info.map(item => item.text).join("")), "emoji or non-ASCII in button text");
+  eq(await s.page.getByRole("button", { name: "EN", exact: true }).count(), 1, "accessible name EN");
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, "sl");
+    const result = await contrastAudit(s.page, ".lang-code,.lang-sub");
+    console.log(`      N6 ${theme}/${lang}: lowest letter/label contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
+    check(result.count >= 20 && result.ratio >= 4.5, `lowest ${result.ratio.toFixed(2)} on ${result.what}`);
+    eq(await s.page.$$eval(".language-toggle button", items => items.map(button => button.getAttribute("aria-pressed"))), lang === "en" ? ["true", "false"] : ["false", "true"], "active button");
+    await s.page.evaluate(() => window.scrollTo(0, 0));
+    const shots = [];
+    for (const index of [0, 1]) shots.push(await s.page.locator(".language-toggle button").nth(index).screenshot());
+    check(Buffer.compare(shots[0], shots[1]) !== 0, "buttons identical");
+  }
+  await s.close();
+});
+
+test("N7", "US spelling in English text", ["repo"], async () => {
+  const uk = /colour|behaviour|favour|honour|labour|neighbour|centre|licence|analyse|organis|randomis|realis|recognis|customis|catalogue|programme|travell|cancell|judgement|grey|whilst/gi;
+  const strings = flat(en).filter(([key, value]) => typeof value === "string" && !key.endsWith(".url") && !key.endsWith("nameSl"));
+  for (const [id, spec] of Object.entries(sl.spec)) for (const [key, entry] of Object.entries(spec.settings)) strings.push([`sl.${id}.${key}.nameEn`, entry.nameEn]);
+  const allowed = text => text.replace(/\(https?:[^)]*\)/g, "").replace(/Centre for Social Informatics/g, "");
+  const offenders = strings.flatMap(([path, value]) => [...allowed(value).matchAll(uk)].map(match => `${path}: ${match[0]}`));
+  for (const file of ["README.md", "LICENSE-content.md", "app.js", "omega.js", "style.css", "omega.css", "index.html"]) offenders.push(...[...allowed(readFileSync(join(ROOT, file), "utf8").replace(/\(https?:[^)]*\)/g, "")).matchAll(uk)].map(match => `${file}: ${match[0]}`));
+  eq(offenders, [], "British spellings (the official name 'Centre for Social Informatics' is the only allowed one)");
+});
+
+test("N8", "Default theme: Omega first and default, Midnight second, backdrop-filter fallback", ["omega"], async () => {
+  const s = await open({ hash: "#en" });
+  eq(await s.page.$$eval(".theme-toggle button", items => items.map(item => [item.textContent, item.getAttribute("aria-pressed")])), [["Omega", "true"], ["Midnight", "false"]], "switch order and state");
+  eq(await s.page.evaluate(() => document.documentElement.dataset.theme), "omega", "no segment opens Omega");
+  await setLang(s.page, "sl");
+  eq(await s.page.evaluate(() => location.hash), "#sl", "Omega leaves no theme segment");
+  eq(await s.page.$$eval(".theme-toggle button", items => items.map(item => item.textContent)), ["Omega", "Polnoč"], "SL switch order");
+  await s.close();
+  const none = "const supports = CSS.supports.bind(CSS); CSS.supports = (...args) => /backdrop-filter/.test(args.join()) ? false : supports(...args);";
+  const f1 = await open({ hash: "#sl", init: none });
+  eq(await f1.page.evaluate(() => [document.documentElement.dataset.theme ?? "midnight", !!window.omega, document.querySelectorAll("canvas").length]), ["midnight", false, 0], "fallback to Midnight");
+  await f1.close();
+  const f2 = await open({ hash: "#sl/omega", init: none });
+  eq(await f2.page.evaluate(() => document.documentElement.dataset.theme), "omega", "explicit omega segment stays");
+  await f2.close();
+});
+
+test("N9", "EN: type names as 'in 1KA: <name>', no Slovenian outside those lines; SL unchanged", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const captions = await s.page.$$eval(".info .type-caption", items => items.map(item => ({ text: item.textContent, transform: getComputedStyle(item).textTransform, sl: item.querySelector("span")?.lang, color: getComputedStyle(item).color, cls: item.className })));
+  eq(captions.map(item => item.text), specimens.map(item => `in 1KA: ${item.slType}`), "EN captions");
+  check(captions.every(item => item.transform === "none" && item.sl === "sl" && item.cls.includes("in-ka")), "caption style");
+  const sub = await s.page.$eval(".setting-sub", item => getComputedStyle(item).color);
+  check(captions.every(item => item.color === sub), `caption color differs from the settings pattern ${captions[0].color} / ${sub}`);
+  for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+  const rest = await s.page.evaluate(() => {
+    const clone = document.body.cloneNode(true);
+    clone.querySelectorAll(".setting-sub, .type-caption.in-ka").forEach(item => item.remove());
+    return { text: clone.textContent, slLang: clone.querySelectorAll("[lang='sl']").length, labels: [...clone.querySelectorAll("[aria-label],[title]")].map(item => `${item.getAttribute("aria-label")}|${item.title}`).join("\n") };
+  });
+  const enFlat = new Map(flat(en));
+  const slStrings = flat(sl).filter(([key, value]) => typeof value === "string" && value.length > 3 && enFlat.get(key) !== value && !key.endsWith(".url") && !key.endsWith("nameEn") && !value.startsWith("["));
+  eq(slStrings.filter(([, value]) => (rest.text + rest.labels).includes(value)).map(([key]) => key), [], "Slovenian strings in EN mode");
+  eq(rest.slLang, 0, "lang=sl elements outside in-1KA lines");
+  await setLang(s.page, "sl");
+  const slCaptions = await s.page.$$eval(".info .type-caption", items => items.map(item => ({ text: item.textContent, transform: getComputedStyle(item).textTransform, cls: item.className })));
+  check(slCaptions.every((item, index) => item.text === specimens[index].slType && item.transform === "uppercase" && !item.cls.includes("in-ka")), `SL captions changed: ${JSON.stringify(slCaptions[0])}`);
+  await s.close();
+});
+
+test("N10", "Link icons: 1KA and 1KA Panel monograms, CDI figures, legible", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const r = await s.page.evaluate(() => [...document.querySelectorAll(".header-link")].map(link => ({ w: link.querySelector("svg").getBoundingClientRect().width, shapes: [...link.querySelectorAll("svg > *")].map(shape => ({ tag: shape.tagName, stroke: shape.getAttribute("stroke"), fill: shape.getAttribute("fill") })), img: link.querySelectorAll("img").length })));
+  check(r.every(item => item.w === 20 && item.img === 0), "icon size or img");
+  const count = (item, color) => item.shapes.filter(shape => shape.stroke === color || shape.fill === color).length;
+  eq([r[0].shapes.length, count(r[0], "#4DA3FF"), count(r[0], "#FF5C6C")], [3, 1, 0], "1KA: three letters, the 1 in blue");
+  eq([r[1].shapes.length, count(r[1], "#FF5C6C"), count(r[1], "#4DA3FF")], [4, 1, 0], "Panel: monogram with a red 1 and a P");
+  eq([r[2].shapes.filter(shape => shape.tag === "circle").length, r[2].shapes.filter(shape => shape.tag === "circle" && shape.fill === "#FF5C6C").length], [9, 3], "CDI: nine figures, three red");
+  const result = await contrastAudit(s.page, ".header-link", { icons: true });
+  console.log(`      N10 ${theme}: lowest icon-stroke contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
+  check(result.ratio >= 3, `icon contrast ${result.ratio.toFixed(2)} on ${result.what}`);
+  await s.close();
+});
+
+test("N11", "Rail icons: ABC for text, 123 for number, same size and stroke as the others", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const r = await s.page.evaluate(() => [...document.querySelectorAll("#index a")].map(link => {
+    const svg = link.querySelector("svg");
+    const box = svg.getBBox();
+    const style = getComputedStyle(svg);
+    return { w: svg.getBoundingClientRect().width, stroke: style.strokeWidth, cap: style.strokeLinecap, fill: style.fill, box: [Math.round(box.width), Math.round(box.height)], paths: svg.querySelectorAll("path").length };
+  }));
+  check(r.every(item => item.w === 24 && item.stroke === r[0].stroke && item.cap === "round"), "icons differ in size or stroke");
+  eq([r[4].paths, r[5].paths, r[4].fill, r[5].fill], [3, 3, "none", "none"], "ABC and 123 are three stroked letters each");
+  check(Math.abs(r[4].box[0] - r[5].box[0]) <= 3 && Math.abs(r[4].box[1] - r[5].box[1]) <= 2, `ABC ${r[4].box} vs 123 ${r[5].box}`);
+  const result = await contrastAudit(s.page, "#index a", { icons: true });
+  console.log(`      N11 ${theme}: lowest rail icon contrast ${result.ratio.toFixed(2)}:1`);
+  check(result.ratio >= 3, `rail icon contrast ${result.ratio.toFixed(2)}`);
+  await s.close();
+});
+
+test("N12", "IF card: Basic / Condition types, five condition types, note removed", THEMES, async theme => {
+  const expected = {
+    en: { toggle: ["Basic", "Condition types"], title: "Condition settings", types: [["Question", "Answer to an earlier question, e.g. Q1 = [1]", "Vprašanje"], ["Random groups", "Groups by sequence number, e.g. for experiments", "Naključne skupine"], ["Calculation", "Calculation based on answer values", "Kalkulacija"], ["Quota", "Respondent limit: whole survey or one answer", "Kvota"], ["Device", "Computer, Phone, Tablet or Robot", "Naprava"]] },
+    sl: { toggle: ["Osnovno", "Vrste pogojev"], title: "Ključne nastavitve 1KA", types: [["Vprašanje", "Odgovor na prejšnje vprašanje, npr. Q1 = [1]"], ["Naključne skupine", "Skupine po zaporedni številki (Število skupin), npr. za poskuse"], ["Kalkulacija", "Izračun na podlagi vrednosti odgovorov"], ["Kvota", "Omejitev števila respondentov za celotno anketo ali posamezen odgovor"], ["Naprava", "Računalnik, Telefon, Tablica, Robot"]] }
+  };
+  const s = await open({ hash: hashFor("en", theme) });
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, "sl");
+    const want = expected[lang];
+    eq(await s.page.$$eval("#if .level-toggle button", items => items.map(item => item.textContent)), want.toggle, `${lang} toggle labels`);
+    eq(await s.page.locator("#if .settings li").count(), 3, `${lang} Basic rows`);
+    eq(await s.page.locator("#if .section-label").last().textContent(), want.title, `${lang} settings heading`);
+    await s.page.locator("#if .level-toggle button").nth(1).click();
+    eq(await s.page.locator("#if .settings li").count(), 5, `${lang} condition type rows`);
+    eq(await s.page.locator("#if .settings-note").count(), 0, "advanced note");
+    const rows = await s.page.$$eval("#if .settings li", items => items.map(item => ({ main: item.querySelector(".setting-main")?.textContent ?? item.querySelector(".setting-name").textContent, sub: item.querySelector(".setting-sub")?.textContent ?? null, desc: item.querySelector(".setting-desc").textContent, height: item.querySelector(".setting-desc").getBoundingClientRect().height, lang: item.querySelector("[lang='sl']")?.textContent ?? null })));
+    eq(rows.map(row => [row.main, row.desc]), want.types.map(([name, desc]) => [name, desc]), `${lang} rows`);
+    if (lang === "en") {
+      eq(rows.map(row => row.sub), want.types.map(([, , sl]) => `in 1KA: ${sl}`), "muted in 1KA lines");
+      check(rows.every(row => row.height < 24), `EN values must be one line: ${rows.map(row => row.height)}`);
+    } else {
+      check(rows.every(row => row.sub === null && row.lang === null), "SL rows must show Slovenian names only");
+    }
+    await s.page.locator("#if .level-toggle button").first().click();
+  }
+  eq(await s.page.locator("#if .section-label").last().textContent(), "Ključne nastavitve 1KA", "SL heading unchanged");
+  await s.close();
+});
+
+test("N13", "Official 1KA English names and values in EN mode", THEMES, async theme => {
+  const expected = {
+    intro: [[["Line after label", "Default"], ["Question is mandatory", "Off"]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
+    single: [[["Layout", "Vertical"], ["Order answers", "Fixed"], ["Computation of averages", "Ordinal"]], [["Multiple columns", "No"], ["Preset answer", "No"], ["Show results", "Off"]]],
+    multi: [[["Note for respondents", "Several answers possible"], ["Layout", "Vertical"]], [["Limit maximum selected answers", "No"], ["Limit minimum selected answers", "No"], ["Hide checkbox buttons", "Off"]]],
+    grid: [[["Answers", "3"], ["Repeat header row", "No"]], [["Optimization of 'Table' on desktop computer", "Default"], ["Optimization of 'Table' on mobile device", "Default"], ["Preset answer", "No"]]],
+    text: [[["Size", "Three lines"], ["Width", "60"], ["Boxes", "1"]], [["List of previous answers under the question", "Off"], ["Disabled question", "Off"], ["Hide question for respondents", "Off"]]],
+    number: [[["Unit field", "On right"], ["Integer digits / Decimal digits", "4 / 0"], ["Lower limit / Upper limit", ""]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
+    if: [[["Operator", "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT"], ["Display conditional content", "If condition is met · Always · Never"], ["Follow-up condition", "IF→ on an answer option"]]]
+  };
+  const s = await open({ hash: hashFor("en", theme) });
+  const read = id => s.page.$$eval(`#${id} .settings li`, items => items.map(item => [item.querySelector(".setting-main").textContent, item.querySelector(".setting-value")?.textContent ?? ""]));
+  for (const id of IDS) {
+    eq(await read(id), expected[id][0], `${id} Basic`);
+    if (expected[id][1]) {
+      await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+      eq(await read(id), expected[id][1], `${id} Advanced`);
+    }
+  }
+  eq(await s.page.$$eval(".info h2", items => items.map(item => item.textContent)), ["Introduction", "Single answer", "Multiple answer", "Single answer table", "Text input", "Numeric input", "Condition (IF)"], "room type names");
+  for (const id of ["single", "multi"]) {
+    await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).nth(1).click();
+    await s.page.locator(`#${id} .level-toggle button`).first().click();
+    check((await s.page.locator(`#${id} .settings`).innerText()).includes("Horizontal below question"), `${id} horizontal value`);
+  }
+  eq(await s.page.locator("#intro .settings li").filter({ hasText: "Question is mandatory" }).locator(".setting-tag").count(), 0, "mandatory has no default tag");
+  await s.close();
+});
+
+// ---------- run ----------
+for (const entry of tests) {
+  if (FILTER && !FILTER.split(",").includes(entry.id)) continue;
+  for (const theme of entry.themes) {
+    try {
+      await entry.fn(theme);
+      results.push({ id: entry.id, name: entry.name, theme, status: "PASS" });
+    } catch (error) {
+      results.push({ id: entry.id, name: entry.name, theme, status: error.notRun ? "NOT RUN" : "FAIL", note: (error instanceof TypeError ? String(error.stack).split("\n").slice(0, 3).join(" | ") : String(error.message).split("\n")[0]).slice(0, 400) });
+    }
+    const last = results.at(-1);
+    console.log(`${last.status.padEnd(7)} ${entry.id.padEnd(4)} ${theme.padEnd(9)} ${entry.name}${last.note ? `\n        ${last.note}` : ""}`);
+  }
+}
+await browser.close();
+console.log(`\n${results.filter(item => item.status === "PASS").length} passed, ${results.filter(item => item.status === "FAIL").length} failed, ${results.filter(item => item.status === "NOT RUN").length} not run`);
+process.exit(results.some(item => item.status === "FAIL") ? 1 : 0);

@@ -6,7 +6,7 @@ An unofficial, static bilingual showcase of seven 1KA elements. The examples for
 
 Serve this directory with a local web server and open its address in your browser. The JSON files cannot be loaded by opening `index.html` directly from the file system. No package installation or build step is required.
 
-The language follows the browser by default. Use `#en` or `#sl` for a language link, `#sl/grid` to link directly to a specimen, and add `/omega` (for example `#en/grid/omega` or `#sl/omega`) to open the Omega theme. Without it the Midnight theme is used.
+The language follows the browser by default. Use `#en` or `#sl` for a language link and `#sl/grid` to link directly to a specimen. Omega is the default theme; add `/midnight` (for example `#sl/midnight` or `#en/grid/midnight`) to open the Midnight theme. The old `/omega` segment still works. If the browser does not support `backdrop-filter`, a link without a theme segment opens Midnight.
 
 ## Disclaimer and credit
 
@@ -18,6 +18,10 @@ Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave anket
 
 Elementi, kot so izvedeni v orodju [1KA](https://www.1ka.si), razvitem na [Univerzi v Ljubljani](https://www.uni-lj.si/), [Fakulteti za družbene vede](https://www.fdv.uni-lj.si/), [Centru za družboslovno informatiko](https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko).
 
-## Licences
+## Tests
+
+`tests/e2e.mjs` is a click-through suite for both themes (not part of the site, no build step). Serve the repository, then run it with Node and [playwright-core](https://www.npmjs.com/package/playwright-core) plus a Chrome install: `CHROME=/usr/bin/google-chrome node tests/e2e.mjs [id,id,...]`. Set `BASELINE_URL` to a server running the previous version to include the Midnight parity check (O7).
+
+## Licenses
 
 Code: MIT, see `LICENSE`. Text: CC BY 4.0, see `LICENSE-content.md`. Fraunces, Source Sans 3 and Space Grotesk: SIL Open Font License 1.1, see `assets/fonts/OFL.txt`.

@@ -26,9 +26,11 @@
     "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
     "inKa": "v 1KA:",
     "newTab": " (odpre se v novem zavihku)",
+    "manual": { "label": "Več v uradnem priročniku 1KA", "url": "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj" },
     "settingsLevel": "Raven nastavitev",
     "basic": "Osnovno",
     "advanced": "Napredno",
+    "conditionTypes": "Vrste pogojev",
     "defaultTag": "privzeto",
     "theme": "Tema",
     "midnight": "Polnoč",
@@ -36,7 +38,8 @@
     "link": {
       "oneka": { "label": "1KA", "url": "https://www.1ka.si" },
       "panel": { "label": "1KA panel", "url": "https://panel.1ka.si/" },
-      "cdi": { "label": "Center za družboslovno informatiko (CDI)", "url": "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko" }
+      "cdi": { "label": "Center za družboslovno informatiko (CDI)", "url": "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko" },
+      "websm": { "label": "WebSM", "url": "https://websm.org/" }
     },
     "disclaimer": "Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite [1KA](https://www.1ka.si) ali [1KA Arnes](https://1ka.arnes.si).",
     "credit": "Elementi, kot so izvedeni v orodju [1KA](https://www.1ka.si), razvitem na [Univerzi v Ljubljani](https://www.uni-lj.si/), [Fakulteti za družbene vede](https://www.fdv.uni-lj.si/), [Centru za družboslovno informatiko](https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko).",
@@ -53,8 +56,8 @@
         "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
         "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
-        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "Brez" },
-        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Izklopljeno" }
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "Brez" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Locked question for editing", "value": "Izklopljeno" }
       }
     },
     "single": {
@@ -70,10 +73,10 @@
           "nameEn": "Layout",
           "value": { "vertical": "Navpično", "horizontal": "Vodoravno pod vprašanjem" }
         },
-        "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fiksno" },
-        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" },
+        "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Order answers", "value": "Fiksno" },
+        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Computation of averages", "value": "" },
         "columns": { "nameSl": "Več stolpcev", "nameEn": "Multiple columns", "value": "Ne" },
-        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "Ne" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "Ne" },
         "results": { "nameSl": "Prikaz rezultatov", "nameEn": "Show results", "value": "Izklopljeno" }
       }
     },
@@ -92,9 +95,9 @@
           "nameEn": "Layout",
           "value": { "vertical": "Navpično", "horizontal": "Vodoravno pod vprašanjem" }
         },
-        "maxLimit": { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "Ne" },
-        "minLimit": { "nameSl": "Omejitev izbire minimalnega števila možnih odgovorov", "nameEn": "Limit the minimum number of answers", "value": "Ne" },
-        "hideButtons": { "nameSl": "Skrij izbirne gumbe", "nameEn": "Hide choice buttons", "value": "Izklopljeno" }
+        "maxLimit": { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit maximum selected answers", "value": "Ne" },
+        "minLimit": { "nameSl": "Omejitev izbire minimalnega števila možnih odgovorov", "nameEn": "Limit minimum selected answers", "value": "Ne" },
+        "hideButtons": { "nameSl": "Skrij izbirne gumbe", "nameEn": "Hide checkbox buttons", "value": "Izklopljeno" }
       }
     },
     "grid": {
@@ -106,11 +109,11 @@
       "rows": ["Sinoči sem dobro spal/-a", "Trenutno se počutim spočit/-a", "Veselim se današnjega dne"],
       "cols": ["Se ne strinjam", "Niti se strinjam niti se ne strinjam", "Se strinjam"],
       "settings": {
-        "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
+        "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
         "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "Ne" },
-        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Table adaptation on computer", "value": "Privzeto" },
-        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Table adaptation on mobile device", "value": "Privzeto" },
-        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "Ne" }
+        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Optimization of 'Table' on desktop computer", "value": "Privzeto" },
+        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Optimization of 'Table' on mobile device", "value": "Privzeto" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "Ne" }
       }
     },
     "text": {
@@ -126,8 +129,8 @@
           "value": { "1": "1 vrstica", "3": "3 vrstice" }
         },
         "width": { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
-        "fields": { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" },
-        "answerList": { "nameSl": "Seznam odgovorov pod vprašanjem", "nameEn": "List of answers under the question", "value": "Izklopljeno" },
+        "fields": { "nameSl": "Oken", "nameEn": "Boxes", "value": "1" },
+        "answerList": { "nameSl": "Seznam odgovorov pod vprašanjem", "nameEn": "List of previous answers under the question", "value": "Izklopljeno" },
         "disabled": { "nameSl": "Onemogočeno vprašanje", "nameEn": "Disabled question", "value": "Izklopljeno" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" }
       }
@@ -141,11 +144,11 @@
       "placeholder": "1990",
       "settings": {
         "unit": { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "Na desni" },
-        "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
-        "minMax": { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" },
+        "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Integer digits / Decimal digits", "value": "4 / 0" },
+        "minMax": { "nameSl": "Min / Max", "nameEn": "Lower limit / Upper limit", "value": "" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
-        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "Brez" },
-        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Izklopljeno" }
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "Brez" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Locked question for editing", "value": "Izklopljeno" }
       }
     },
     "if": {
@@ -154,18 +157,35 @@
       "what": "Pogoji (IF) zagotovijo, da na določena vprašanja odgovarjajo le določeni respondenti; vprašanja med IF in ENDIF se prikažejo le, ko je pogoj izpolnjen.",
       "when": "Dodatna vprašanja za podskupino; preskok nerelevantnega.",
       "stem": "Kaj običajno popijete takoj zjutraj?",
-      "options": ["Kavo", "Čaj", "Vodo", "Kaj drugega"],
+      "options": ["Kavo", "Čaj", "Vodo", "Kaj drugega", "Nič od navedenega"],
       "revealed": {
-        "badge": "IF (1) Q1 = [1]",
-        "stem": "Kako običajno pijete kavo?",
-        "options": ["Črno", "Z mlekom", "S sladkorjem", "Z mlekom in sladkorjem", "Drugo (dopišite)"]
+        "coffee": {
+          "badge": "IF (1) Q1 = [1]",
+          "stem": "Kako običajno pijete kavo?",
+          "options": ["Črno", "Z mlekom", "S sladkorjem", "Z mlekom in sladkorjem", "Drugo (dopišite)"]
+        },
+        "tea": {
+          "badge": "IF (2) Q1 = [2]",
+          "stem": "Kakšen čaj običajno pijete?",
+          "options": ["Črni čaj", "Zeleni čaj", "Zeliščni ali sadni čaj", "Drugo (dopišite)"]
+        },
+        "water": {
+          "badge": "IF (3) Q1 = [3]",
+          "stem": "Kakšno vodo običajno pijete?",
+          "options": ["Negazirano", "Gazirano", "Z okusom", "Drugo (dopišite)"]
+        }
       },
+      "settingsTitle": "Ključne nastavitve 1KA",
       "settings": {
         "operator": { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], z operatorji AND, AND NOT, OR, OR NOT" },
-        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Glede na pogoj · Vedno · Nikoli" },
-        "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ pri odgovoru" }
-      },
-      "advancedNote": "Nastavitve pogoja v 1KA nimajo zavihka Napredno."
+        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "Glede na pogoj · Vedno · Nikoli" },
+        "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ pri odgovoru" },
+        "question": { "nameSl": "Vprašanje", "nameEn": "Question", "value": "Odgovor na prejšnje vprašanje, npr. Q1 = [1]" },
+        "randomGroups": { "nameSl": "Naključne skupine", "nameEn": "Random groups", "value": "Skupine po zaporedni številki (Število skupin), npr. za poskuse" },
+        "calculation": { "nameSl": "Kalkulacija", "nameEn": "Calculation", "value": "Izračun na podlagi vrednosti odgovorov" },
+        "quota": { "nameSl": "Kvota", "nameEn": "Quota", "value": "Omejitev števila respondentov za celotno anketo ali posamezen odgovor" },
+        "device": { "nameSl": "Naprava", "nameEn": "Device", "value": "Računalnik, Telefon, Tablica, Robot" }
+      }
     }
   }
 }

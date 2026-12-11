@@ -51,11 +51,21 @@
         {"key": "timer", "level": "advanced", "isDefault": false},
         {"key": "locked", "level": "advanced", "isDefault": false}
       ] },
-    {"id": "if", "type": "condition", "slType": "Pogoj (IF)", "driver": "single", "showWhen": 1, "revealed": "single", "revealedOptions": 5, "revealedOtherText": true, "toggles": [], "advancedNote": true,
+    {"id": "if", "type": "condition", "slType": "Pogoj (IF)", "driver": "single", "driverOptions": 5, "toggles": [], "levels": ["basic", "types"],
+      "followUps": [
+        {"key": "coffee", "showWhen": 1, "options": 5, "otherText": true},
+        {"key": "tea", "showWhen": 2, "options": 4, "otherText": true},
+        {"key": "water", "showWhen": 3, "options": 4, "otherText": true}
+      ],
       "settings": [
         {"key": "operator", "level": "basic", "isDefault": false},
         {"key": "showContent", "level": "basic", "isDefault": false},
-        {"key": "followUp", "level": "basic", "isDefault": false}
+        {"key": "followUp", "level": "basic", "isDefault": false},
+        {"key": "question", "level": "types", "isDefault": false},
+        {"key": "randomGroups", "level": "types", "isDefault": false},
+        {"key": "calculation", "level": "types", "isDefault": false},
+        {"key": "quota", "level": "types", "isDefault": false},
+        {"key": "device", "level": "types", "isDefault": false}
       ] }
   ]
 }
