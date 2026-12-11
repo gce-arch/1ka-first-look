@@ -56,17 +56,14 @@ html[data-theme="omega"]{
   .info{padding:clamp(24px,3vw,40px)}
 
   /* Type */
-  .brand,h2,.type-caption,.section-label,.card-number,button,.setting-value,.setting-tag,.tip,.scroll-cue,.if-badge{font-family:var(--o-display)}
+  .brand,h2,.section-label,.card-title,button,.setting-value,.setting-tag,.tip,.scroll-cue,.if-badge{font-family:var(--o-display)}
   .brand{font-weight:600;letter-spacing:-.01em}
-  .info h2{font-weight:500;letter-spacing:-.015em}
   h1{text-shadow:0 0 28px rgb(56 225 255 / 35%),0 0 60px rgb(91 61 245 / 35%)}
-  .type-caption,.section-label{color:var(--o-cyan)}
-  .type-caption.in-ka{color:#D3DAF6}
+  .section-label,.card-title{color:var(--o-cyan)}
   .manual a{color:var(--o-ink-2)}
   .manual a:hover,.manual a:focus-visible{color:#fff}
-  .card-number{color:var(--o-cyan)}
+  .theme-label{color:var(--o-ink-2)}
   a{color:var(--o-cyan)}
-  .setting-sub{color:#D3DAF6}
   .hero-subline{color:var(--o-ink)}
 
   /* Focus: white ring, 2px offset, cyan glow */
@@ -101,12 +98,13 @@ html[data-theme="omega"]{
   }
   .specimen .pill-group{border-color:transparent;color:var(--o-ink)}
 
-  /* Language buttons: flag wash sits under the letters; the glass thumb (a little less glossy at the top, so the letters stay readable) still marks the active one */
+  /* Language buttons: the flag fills the pill; a dark scrim keeps EN/SL readable, and a white ring marks the active one */
   .language-toggle::before{background:linear-gradient(180deg,rgb(255 255 255 / 20%),rgb(120 100 255 / 55%) 55%,rgb(30 136 229 / 62%))}
   .language-toggle button{padding:0 14px;
-    .flag{opacity:.26}
-    &[aria-pressed="true"]{box-shadow:none;.flag{opacity:.12}}
-    .lang-sub{color:var(--o-ink-2)}
+    .flag{opacity:.9}
+    .lang-face{background:rgb(4 6 15 / 94%)}
+    &[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #fff}
+    .lang-sub{color:#D5DEF8}
     &[aria-pressed="true"] .lang-sub{color:#fff}}
 
   /* Glass beads */

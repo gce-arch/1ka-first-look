@@ -192,15 +192,17 @@ function headerGlyph(key) {
   return glyph;
 }
 
-// Original flag-inspired backgrounds for the language buttons, drawn on a 60x44 canvas that stretches to the button
+// Original flag-inspired backgrounds for the language buttons, drawn on a 60x44 canvas that stretches to the button.
+// US stripes are painted, not left as gaps, so the pattern still reads on a dark header.
+const STRIPE = 44 / 13;
 const FLAGS = {
   en: [
-    ...[0, 2, 4, 6, 8, 10, 12].map(i => ["rect", { x: 0, y: i * 44 / 13, width: 60, height: 44 / 13, fill: "#E0364C" }]),
-    ["rect", { x: 0, y: 0, width: 27, height: 6 * 44 / 13, fill: "#3F5FD0" }],
-    ...[[5, 5], [11, 5], [17, 5], [23, 5], [8, 10], [14, 10], [20, 10]].map(([cx, cy]) => ["circle", { cx, cy, r: 1, fill: "#FFFFFF", "fill-opacity": 0.55 }])
+    ...Array.from({ length: 13 }, (_, i) => ["rect", { x: 0, y: i * STRIPE, width: 60, height: STRIPE + 0.2, fill: i % 2 ? "#FFFFFF" : "#E0364C" }]),
+    ["rect", { x: 0, y: 0, width: 27, height: 6 * STRIPE, fill: "#3F5FD0" }],
+    ...[[5, 5], [11, 5], [17, 5], [23, 5], [8, 10], [14, 10], [20, 10]].map(([cx, cy]) => ["circle", { cx, cy, r: 1.15, fill: "#FFFFFF" }])
   ],
   sl: [
-    ["rect", { x: 0, y: 0, width: 60, height: 14.7, fill: "#FFFFFF", "fill-opacity": 0.55 }],
+    ["rect", { x: 0, y: 0, width: 60, height: 14.7, fill: "#FFFFFF" }],
     ["rect", { x: 0, y: 14.7, width: 60, height: 14.7, fill: "#3F5FD0" }],
     ["rect", { x: 0, y: 29.3, width: 60, height: 14.7, fill: "#E0364C" }]
   ]
@@ -234,13 +236,21 @@ function createHeader() {
     const flag = svg(FLAGS[code], "0 0 60 44");
     flag.setAttribute("preserveAspectRatio", "none");
     flag.classList.add("flag");
+    const face = node("span", "lang-face");
     const sub = node("span", "lang-sub", FLAG_CODES[code]);
     sub.setAttribute("aria-hidden", "true");
-    button.replaceChildren(flag, node("span", "lang-code", button.textContent), sub);
+    face.append(node("span", "lang-code", button.textContent), sub);
+    button.replaceChildren(flag, face);
   }
   const themes = toggle(ui("theme"), [["omega", ui("omega")], ["midnight", ui("midnight")]], state.theme, value => setTheme(value), "theme");
   themes.classList.add("theme-toggle");
   languages.classList.add("language-toggle");
+  const themeLabel = node("span", "theme-label", ui("theme"));
+  themeLabel.id = "theme-label";
+  themes.removeAttribute("aria-label");
+  themes.setAttribute("aria-labelledby", themeLabel.id);
+  const themeSwitch = node("div", "theme-switch");
+  themeSwitch.append(themeLabel, themes);
   const links = node("div", "header-links");
   for (const key of ["oneka", "panel", "cdi", "websm"]) {
     const label = `${ui(`link.${key}.label`)}${ui("newTab")}`;
@@ -254,7 +264,7 @@ function createHeader() {
     link.append(headerGlyph(key), tip);
     links.append(link);
   }
-  header.append(brand, languages, themes, links);
+  header.append(brand, languages, themeSwitch, links);
 }
 
 function createHero() {
@@ -354,15 +364,8 @@ function fillSettings(body, specimen) {
     const text = texts[setting.key];
     const row = node("li");
     const name = node("span", "setting-name");
-    if (state.language === "en") {
-      const sub = node("span", "setting-sub", `${ui("inKa")} `);
-      const slovenian = node("span", "", text.nameSl);
-      slovenian.lang = "sl";
-      sub.append(slovenian);
-      name.append(node("span", "setting-main", text.nameEn), sub);
-    } else {
-      name.textContent = text.nameSl;
-    }
+    if (state.language === "en") name.append(node("span", "setting-main", text.nameEn));
+    else name.textContent = text.nameSl;
     row.append(name);
     const { value, mode } = settingValue(specimen, setting, text);
     if (setting.level === "types") {
@@ -385,15 +388,6 @@ function refreshSettings(id) {
   if (body) fillSettings(body, data.specimens.find(item => item.id === id));
 }
 
-function typeCaption(specimen) {
-  if (state.language !== "en") return node("p", "type-caption", specimen.slType);
-  const caption = node("p", "type-caption in-ka", `${ui("inKa")} `);
-  const slovenian = node("span", "", specimen.slType);
-  slovenian.lang = "sl";
-  caption.append(slovenian);
-  return caption;
-}
-
 function manualLink() {
   const label = ui("manual.label");
   const link = node("a", "", label);
@@ -409,7 +403,7 @@ function manualLink() {
 function createInfo(specimen) {
   const info = node("aside", "info");
   const base = `spec.${specimen.id}`;
-  info.append(typeCaption(specimen), el("h2", "", `${base}.title`), el("p", "hook", `${base}.hook`));
+  info.append(el("p", "hook", `${base}.hook`));
   info.append(node("p", "section-label", ui("what")), el("p", "", `${base}.what`));
   info.append(node("p", "section-label", ui("when")), el("p", "", `${base}.when`));
   const settingsTitle = locales[state.language].spec[specimen.id].settingsTitle;
@@ -650,10 +644,12 @@ function createQuestion(specimen, card) {
   }
 }
 
-function createCard(specimen, index) {
+function createCard(specimen) {
   const card = node("div", "specimen");
   const top = node("div", "card-top");
-  top.append(node("span", "card-number", String(index + 1).padStart(2, "0")));
+  const title = el("h2", "card-title", `spec.${specimen.id}.title`);
+  title.id = `${specimen.id}-title`;
+  top.append(title);
   const id = specimen.id;
   if (id === "single" || id === "multi") {
     top.append(toggle(ui("layout"), [["vertical", ui("vertical")], ["horizontal", ui("horizontal")]], state.layouts[id], (value, group) => {
@@ -706,7 +702,8 @@ function render() {
     const room = node("section", "room");
     room.id = specimen.id;
     const stage = node("div", "room-stage");
-    stage.append(createCard(specimen, index));
+    stage.append(createCard(specimen));
+    room.setAttribute("aria-labelledby", `${specimen.id}-title`);
     room.append(stage, createInfo(specimen));
     gallery.append(room);
     if (observer && room.getBoundingClientRect().top > innerHeight) {

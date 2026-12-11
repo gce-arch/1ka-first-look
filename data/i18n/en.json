@@ -24,7 +24,6 @@
     "otherInput": "Please specify",
     "numberHint": "Use at most 4 whole digits and no decimals.",
     "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
-    "inKa": "in 1KA:",
     "newTab": " (opens in a new tab)",
     "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types" },
     "settingsLevel": "Settings level",
@@ -36,7 +35,7 @@
     "midnight": "Midnight",
     "omega": "Omega",
     "link": {
-      "oneka": { "label": "1KA", "url": "https://www.1ka.si/d/en" },
+      "oneka": { "label": "1KA – OneClickSurvey", "url": "https://www.1ka.si/d/en" },
       "panel": { "label": "1KA Panel", "url": "https://panel.1ka.si/en/" },
       "cdi": { "label": "Centre for Social Informatics (CDI)", "url": "https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics" },
       "websm": { "label": "WebSM", "url": "https://websm.org/" }

@@ -1,4 +1,4 @@
-// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the Mark III additions N1-N16).
+// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the later additions N1-N17).
 // Not part of the site: needs Node 18+, playwright-core and Chrome. Serve the repo first (python3 -m http.server 8123), then:
 //   PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs CHROME=/usr/bin/google-chrome node tests/e2e.mjs [id,id,...]
 // BASELINE_URL (optional) points at a server running the previous version; only O7 uses it.
@@ -148,7 +148,7 @@ async function contrastAudit(page, selectors, { icons = false } = {}) {
   return { ...worst, count };
 }
 
-const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.info h2,.hook,.type-caption,.section-label,.setting-main,.setting-sub,.setting-value,.setting-tag,.settings-note,.manual a,.card-number,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
+const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.theme-label,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
 
 const tests = [];
 const test = (id, name, themes, fn) => tests.push({ id, name, themes, fn });
@@ -286,7 +286,8 @@ test("10", "Text size toggle keeps the text", THEMES, async theme => {
 const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [3, 3], if: [3, 5] };
 test("11", "Reduced motion, info cards, footer", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), reduced: true });
-  eq(await s.page.$$eval(".info .type-caption", items => items.map(item => item.textContent.replace(/^in 1KA:\s*/, ""))), specimens.map(item => item.slType), "type names");
+  eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => en.spec[id].title), "element names on the example cards");
+  eq(await s.page.$$eval(".info", cards => cards.map(card => card.firstElementChild.className)), IDS.map(() => "hook"), "info cards open with the tagline");
   for (const id of IDS) {
     const basic = await s.page.locator(`#${id} .settings li`).count();
     await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
@@ -339,8 +340,12 @@ test("M3", "Settings names", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
   for (const id of IDS) {
     await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+    const entries = Object.values(en.spec[id].settings);
     for (const row of await s.page.locator(`#${id} .settings li`).all()) {
-      check(await row.locator(".setting-main").count() === 1 && (await row.locator(".setting-sub").innerText()).startsWith("in 1KA:"), `EN row without in 1KA: in ${id}`);
+      const main = row.locator(".setting-main");
+      const name = await main.innerText().catch(() => "");
+      check(await main.count() === 1 && await row.locator(".setting-sub").count() === 0, `EN row still has an in 1KA line in ${id}`);
+      check(entries.some(entry => entry.nameEn === name), `EN name ${name} in ${id}`);
     }
   }
   await setLang(s.page, "sl");
@@ -375,8 +380,8 @@ const LINKS = {
   sl: { oneka: "https://www.1ka.si", panel: "https://panel.1ka.si/", cdi: "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko", websm: "https://websm.org/" }
 };
 const LABELS = {
-  en: { oneka: "1KA", panel: "1KA Panel", cdi: "Centre for Social Informatics (CDI)", websm: "WebSM" },
-  sl: { oneka: "1KA", panel: "1KA panel", cdi: "Center za družboslovno informatiko (CDI)", websm: "WebSM" }
+  en: { oneka: "1KA – OneClickSurvey", panel: "1KA Panel", cdi: "Centre for Social Informatics (CDI)", websm: "WebSM" },
+  sl: { oneka: "1KA – EnKlikAnketa", panel: "1KA panel", cdi: "Center za družboslovno informatiko (CDI)", websm: "WebSM" }
 };
 const NEW_TAB = { en: " (opens in a new tab)", sl: " (odpre se v novem zavihku)" };
 const norm = url => new URL(url).href;
@@ -769,6 +774,8 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
     const result = await contrastAudit(s.page, ".lang-code,.lang-sub");
     console.log(`      N6 ${theme}/${lang}: lowest letter/label contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
     check(result.count >= 20 && result.ratio >= 4.5, `lowest ${result.ratio.toFixed(2)} on ${result.what}`);
+    const opacity = await s.page.$$eval(".language-toggle .flag", items => items.map(item => Number(getComputedStyle(item).opacity)));
+    check(opacity.length === 2 && opacity.every(value => value >= 0.75), `flag opacity ${opacity}`);
     eq(await s.page.$$eval(".language-toggle button", items => items.map(button => button.getAttribute("aria-pressed"))), lang === "en" ? ["true", "false"] : ["false", "true"], "active button");
     await s.page.evaluate(() => window.scrollTo(0, 0));
     const shots = [];
@@ -805,26 +812,19 @@ test("N8", "Default theme: Omega first and default, Midnight second, backdrop-fi
   await f2.close();
 });
 
-test("N9", "EN: type names as 'in 1KA: <name>', no Slovenian outside those lines; SL unchanged", THEMES, async theme => {
+test("N9", "EN mode shows no in 1KA captions and none of the Slovenian setting names", THEMES, async theme => {
+  const slNames = [...new Set(Object.values(en.spec).flatMap(spec => Object.values(spec.settings).filter(entry => entry.nameSl && entry.nameSl !== entry.nameEn).map(entry => entry.nameSl)))];
   const s = await open({ hash: hashFor("en", theme) });
-  const captions = await s.page.$$eval(".info .type-caption", items => items.map(item => ({ text: item.textContent, transform: getComputedStyle(item).textTransform, sl: item.querySelector("span")?.lang, color: getComputedStyle(item).color, cls: item.className })));
-  eq(captions.map(item => item.text), specimens.map(item => `in 1KA: ${item.slType}`), "EN captions");
-  check(captions.every(item => item.transform === "none" && item.sl === "sl" && item.cls.includes("in-ka")), "caption style");
-  const sub = await s.page.$eval(".setting-sub", item => getComputedStyle(item).color);
-  check(captions.every(item => item.color === sub), `caption color differs from the settings pattern ${captions[0].color} / ${sub}`);
-  for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
-  const rest = await s.page.evaluate(() => {
-    const clone = document.body.cloneNode(true);
-    clone.querySelectorAll(".setting-sub, .type-caption.in-ka").forEach(item => item.remove());
-    return { text: clone.textContent, slLang: clone.querySelectorAll("[lang='sl']").length, labels: [...clone.querySelectorAll("[aria-label],[title]")].map(item => `${item.getAttribute("aria-label")}|${item.title}`).join("\n") };
-  });
-  const enFlat = new Map(flat(en));
-  const slStrings = flat(sl).filter(([key, value]) => typeof value === "string" && value.length > 3 && enFlat.get(key) !== value && !key.endsWith(".url") && !key.endsWith("nameEn") && !value.startsWith("["));
-  eq(slStrings.filter(([, value]) => (rest.text + rest.labels).includes(value)).map(([key]) => key), [], "Slovenian strings in EN mode");
-  eq(rest.slLang, 0, "lang=sl elements outside in-1KA lines");
-  await setLang(s.page, "sl");
-  const slCaptions = await s.page.$$eval(".info .type-caption", items => items.map(item => ({ text: item.textContent, transform: getComputedStyle(item).textTransform, cls: item.className })));
-  check(slCaptions.every((item, index) => item.text === specimens[index].slType && item.transform === "uppercase" && !item.cls.includes("in-ka")), `SL captions changed: ${JSON.stringify(slCaptions[0])}`);
+  let blob = "";
+  for (const id of IDS) {
+    for (const index of [0, 1]) {
+      await s.page.locator(`#${id} .level-toggle button`).nth(index).click();
+      blob += await s.page.evaluate(() => `${document.body.textContent}\n${[...document.querySelectorAll("[aria-label],[title]")].map(item => `${item.getAttribute("aria-label") || ""} ${item.getAttribute("title") || ""}`).join("\n")}`);
+    }
+  }
+  check(!blob.includes("in 1KA:"), "in 1KA: still visible in EN");
+  eq(slNames.filter(name => showsText(blob, name)), [], "nameSl strings in EN mode");
+  eq(await s.page.$$eval(".type-caption, .setting-sub, [lang='sl']", items => items.length), 0, "caption elements");
   await s.close();
 });
 
@@ -910,7 +910,7 @@ test("N12", "IF card: Basic / Condition types, five condition types, note remove
     const rows = await s.page.$$eval("#if .settings li", items => items.map(item => ({ main: item.querySelector(".setting-main")?.textContent ?? item.querySelector(".setting-name").textContent, sub: item.querySelector(".setting-sub")?.textContent ?? null, desc: item.querySelector(".setting-desc").textContent, height: item.querySelector(".setting-desc").getBoundingClientRect().height, lang: item.querySelector("[lang='sl']")?.textContent ?? null })));
     eq(rows.map(row => [row.main, row.desc]), want.types.map(([name, desc]) => [name, desc]), `${lang} rows`);
     if (lang === "en") {
-      eq(rows.map(row => row.sub), want.types.map(([, , sl]) => `in 1KA: ${sl}`), "muted in 1KA lines");
+      check(rows.every(row => row.sub === null && row.lang === null), "EN condition types must not show in 1KA lines");
       check(rows.every(row => row.height < 24), `EN values must be one line: ${rows.map(row => row.height)}`);
     } else {
       check(rows.every(row => row.sub === null && row.lang === null), "SL rows must show Slovenian names only");
@@ -940,7 +940,8 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
       eq(await read(id), expected[id][1], `${id} Advanced`);
     }
   }
-  eq(await s.page.$$eval(".info h2", items => items.map(item => item.textContent)), ["Introduction", "Single answer", "Multiple answer", "Single answer table", "Text input", "Numeric input", "Condition (IF)"], "room type names");
+  eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), ["Introduction", "Single answer", "Multiple answer", "Single answer table", "Text input", "Numeric input", "Condition (IF)"], "room type names");
+  eq(await s.page.$$eval(".info h2", items => items.length), 0, "titles are not on the info card");
   for (const id of ["single", "multi"]) {
     await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).nth(1).click();
     await s.page.locator(`#${id} .level-toggle button`).first().click();
@@ -948,6 +949,7 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
   }
   eq(await s.page.locator("#intro .settings li").filter({ hasText: "Question is mandatory" }).locator(".setting-tag").count(), 0, "mandatory has no default tag");
   await setLang(s.page, "sl");
+  eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => sl.spec[id].title), "SL room names");
   for (const id of ["intro", "single", "if"]) await s.page.locator(`#${id} .level-toggle button`).first().click();
   const slBasic = await s.page.evaluate(() => {
     const read = id => [...document.querySelectorAll(`#${id} .settings li`)].map(item => [item.querySelector(".setting-name").textContent, item.querySelector(".setting-value")?.textContent ?? ""]);
@@ -1040,6 +1042,56 @@ test("N16", "Footer privacy line, tidy at 390 and 1280", THEMES, async theme => 
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
   check(readme.includes(`${copy.en[0]} **${copy.en[1]}**`), "README privacy line");
   check(!readme.includes("Answers remain in the browser"), "old README sentence");
+});
+
+test("N17", "Card titles and theme label fit at 390 and 1280, one h1, info opens with the tagline", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const data = lang === "en" ? en : sl;
+    for (const [w, h] of [[390, 844], [1280, 800]]) {
+      const s = await open({ hash: hashFor(lang, theme), w, h });
+      const r = await s.page.evaluate(() => {
+        const headings = [...document.querySelectorAll("h1, h2, h3, h4")].map(item => Number(item.tagName[1]));
+        const titles = [...document.querySelectorAll(".room")].map(room => {
+          const title = room.querySelector(":scope > .room-stage .card-title");
+          const card = room.querySelector(".specimen");
+          const tb = title.getBoundingClientRect();
+          const cb = card.getBoundingClientRect();
+          return { text: title.textContent, tag: title.tagName, inside: tb.left >= cb.left - 1 && tb.right <= cb.right + 1 && tb.top >= cb.top - 1 && tb.bottom <= cb.bottom + 1, clipped: title.scrollWidth > title.clientWidth + 1 };
+        });
+        const label = document.querySelector(".theme-label");
+        const group = document.querySelector(".theme-toggle");
+        const lb = label.getBoundingClientRect();
+        const gb = group.getBoundingClientRect();
+        const header = document.querySelector("header");
+        return {
+          headings,
+          titles,
+          h1: document.querySelectorAll("h1").length,
+          infoH2: document.querySelectorAll(".info h2").length,
+          hooks: [...document.querySelectorAll(".info")].map(info => info.firstElementChild.className),
+          hookText: [...document.querySelectorAll(".info .hook")].map(item => item.textContent),
+          label: label.textContent,
+          role: group.getAttribute("role"),
+          labelledby: group.getAttribute("aria-labelledby") === label.id,
+          sameRow: Math.abs((lb.top + lb.bottom) / 2 - (gb.top + gb.bottom) / 2) <= 10,
+          before: lb.right <= gb.left + 2,
+          scroll: document.documentElement.scrollWidth <= innerWidth,
+          header: header.scrollWidth <= header.clientWidth + 1
+        };
+      });
+      const where = `${theme} ${lang} ${w}`;
+      eq(r.h1, 1, `${where} h1 count`);
+      check(r.headings[0] === 1 && r.headings.every((level, index) => index === 0 || level <= r.headings[index - 1] + 1), `${where} heading order ${r.headings}`);
+      eq(r.titles.map(item => item.text), IDS.map(id => data.spec[id].title), `${where} titles`);
+      check(r.titles.every(item => item.tag === "H2" && item.inside && !item.clipped), `${where} title fit ${JSON.stringify(r.titles)}`);
+      eq(r.infoH2, 0, `${where} info heading`);
+      eq(r.hooks, IDS.map(() => "hook"), `${where} info opens with the tagline`);
+      eq(r.hookText, IDS.map(id => data.spec[id].hook), `${where} taglines`);
+      eq([r.label, r.role, r.labelledby], [data.ui.theme, "group", true], `${where} theme label`);
+      check(r.sameRow && r.before && r.scroll && r.header, `${where} layout ${JSON.stringify({ sameRow: r.sameRow, before: r.before, scroll: r.scroll, header: r.header })}`);
+      await s.close();
+    }
+  }
 });
 
 // ---------- run ----------
