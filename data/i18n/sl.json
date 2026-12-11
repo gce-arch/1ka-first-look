@@ -1,0 +1,132 @@
+{
+  "ui": {
+    "brand": "1KA na prvi pogled",
+    "hero": "Sedem načinov vprašanja. Vsak na prvi pogled.",
+    "subline": "Pobliže spoznajte vprašanja, ki oblikujejo anketo.",
+    "scroll": "Raziščite tipe vprašanj",
+    "language": "Jezik",
+    "english": "EN",
+    "slovenian": "SL",
+    "oneka": "1KA",
+    "navigation": "Tipi vprašanj",
+    "vertical": "Navpično",
+    "horizontal": "Vodoravno",
+    "pc": "PC",
+    "phone": "Telefon",
+    "oneLine": "1 vrstica",
+    "threeLines": "3 vrstice",
+    "layout": "Postavitev",
+    "device": "Naprava",
+    "size": "Velikost",
+    "what": "Kaj je",
+    "when": "Kdaj uporabiti",
+    "settings": "Ključne nastavitve 1KA",
+    "otherInput": "Dopišite",
+    "numberHint": "Uporabite največ 4 cela mesta in brez decimalnih mest.",
+    "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
+    "disclaimerBefore": "Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite ",
+    "disclaimerAfter": ".",
+    "creditBefore": "Tipi vprašanj, kot so izvedeni v orodju 1KA (",
+    "creditUrl": "https://www.1ka.si",
+    "creditAfter": "), razvitem na FDV, Univerza v Ljubljani.",
+    "licenses": "Koda: MIT. Besedilo: CC BY 4.0. Pisave: SIL OFL 1.1.",
+    "external": "1ka.si ↗"
+  },
+  "spec": {
+    "intro": {
+      "title": "Nagovor",
+      "hook": "Besedilo brez odgovora, ki pripravi vsebino.",
+      "what": "Ni pravo vprašanje, ker nanj ni mogoče odgovoriti. Uporablja se za nagovor na začetku ali za pojasnila med vprašanji.",
+      "when": "Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom.",
+      "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Pravilnih odgovorov ni, zato odgovarjajte po svoje.",
+      "settings": [
+        { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
+        { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "" }
+      ]
+    },
+    "single": {
+      "title": "Kategorije – en odgovor",
+      "hook": "Ena izbira. Jasno in odločno.",
+      "what": "Respondent izbere 1 odgovor med vnaprej določenimi kategorijami. Kategorija \"Drugo\" naredi vprašanje polodprto; dodati je mogoče manjkajoče vrednosti, npr. \"Ne vem\".",
+      "when": "Medsebojno izključujoči odgovori.",
+      "stem": "Kaj običajno popijete takoj zjutraj?",
+      "options": ["Kavo", "Čaj", "Vodo", "Kaj drugega"],
+      "settings": [
+        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Navpično" },
+        { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fiksno" },
+        { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" }
+      ]
+    },
+    "multi": {
+      "title": "Kategorije – več odgovorov",
+      "hook": "Označite vse, kar drži.",
+      "what": "Respondent lahko izbere enega ali več odgovorov; če seznam morda ni popoln, je smiselna kategorija \"Drugo\".",
+      "when": "Seznami, kjer lahko hkrati velja več odgovorov.",
+      "stem": "Kaj od naštetega običajno počnete, preden začnete dan?",
+      "note": "Možnih je več odgovorov",
+      "options": ["Se stuširam", "Zajtrkujem", "Telovadim", "Spremljam novice", "Drugo (dopišite)"],
+      "settings": [
+        { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Možnih je več odgovorov" },
+        { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "" },
+        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Navpično" }
+      ]
+    },
+    "grid": {
+      "title": "Tabela en odgovor",
+      "hook": "Ena lestvica, več postavk, na telefonu pa se preoblikuje.",
+      "what": "Najpriročnejši prikaz več postavk z enakimi možnimi odgovori: vrstice so postavke, stolpci so odgovori.",
+      "when": "Ocenjevanje več vidikov na isti lestvici.",
+      "stem": "V kolikšni meri se strinjate z naslednjimi trditvami?",
+      "rows": ["Sinoči sem dobro spal/-a", "Trenutno se počutim spočit/-a", "Veselim se današnjega dne"],
+      "cols": ["Se ne strinjam", "Niti se strinjam niti se ne strinjam", "Se strinjam"],
+      "settings": [
+        { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
+        { "nameSl": "Prilagoditev tabele na računalniku / na mobilni napravi", "nameEn": "Table adaptation on computer / on mobile device", "value": "Privzeto" },
+        { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "Ne" }
+      ]
+    },
+    "text": {
+      "title": "Besedilo (vnos besedila)",
+      "hook": "Njihove besede, nefiltrirane.",
+      "what": "Odprto vprašanje za kratko ali daljše besedilo; zahtevnejše za analizo.",
+      "when": "Ko odgovorov ni mogoče predvideti.",
+      "stem": "Če bi lahko načrtovali svoje popolno, umirjeno jutro, kakšno bi bilo?",
+      "settings": [
+        { "nameSl": "Velikost", "nameEn": "Size", "value": "3 vrstice" },
+        { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
+        { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" }
+      ]
+    },
+    "number": {
+      "title": "Število (vnos števila)",
+      "hook": "Natančna števila, z vgrajenimi mejami.",
+      "what": "Za vnos števil, z neobveznim poljem za enoto in omejitvami (cela mesta, decimalna mesta, min, max, opozorilo).",
+      "when": "Števila, količine, trajanja.",
+      "stem": "Katerega leta ste bili rojeni?",
+      "placeholder": "1990",
+      "settings": [
+        { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "Na desni" },
+        { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
+        { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" }
+      ]
+    },
+    "if": {
+      "title": "Pogoj (IF)",
+      "hook": "Odgovorite in pojavi se naslednje vprašanje.",
+      "what": "Pogoji (IF) zagotovijo, da na določena vprašanja odgovarjajo le določeni respondenti; vprašanja med IF in ENDIF se prikažejo le, ko je pogoj izpolnjen.",
+      "when": "Dodatna vprašanja za podskupino; preskok nerelevantnega.",
+      "stem": "Kaj običajno popijete takoj zjutraj?",
+      "options": ["Kavo", "Čaj", "Vodo", "Kaj drugega"],
+      "revealed": {
+        "badge": "IF (1) Q1 = [1]",
+        "stem": "Kako običajno pijete kavo?",
+        "options": ["Črno", "Z mlekom", "S sladkorjem", "Z mlekom in sladkorjem", "Drugo (dopišite)"]
+      },
+      "settings": [
+        { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], z operatorji AND, AND NOT, OR, OR NOT" },
+        { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Glede na pogoj · Vedno · Nikoli" },
+        { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ pri odgovoru" }
+      ]
+    }
+  }
+}

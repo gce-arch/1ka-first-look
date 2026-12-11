@@ -1,0 +1,132 @@
+{
+  "ui": {
+    "brand": "1KA First Look",
+    "hero": "Seven ways to ask. One glance each.",
+    "subline": "A closer look at the questions that shape a survey.",
+    "scroll": "Explore the question types",
+    "language": "Language",
+    "english": "EN",
+    "slovenian": "SL",
+    "oneka": "1KA",
+    "navigation": "Question types",
+    "vertical": "Vertical",
+    "horizontal": "Horizontal",
+    "pc": "PC",
+    "phone": "Phone",
+    "oneLine": "1 line",
+    "threeLines": "3 lines",
+    "layout": "Layout",
+    "device": "Device",
+    "size": "Size",
+    "what": "What it is",
+    "when": "When to use",
+    "settings": "Key 1KA settings",
+    "otherInput": "Please specify",
+    "numberHint": "Use at most 4 whole digits and no decimals.",
+    "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
+    "disclaimerBefore": "Unofficial beta demo, provided as is, without guarantees. For real surveys, use ",
+    "disclaimerAfter": ".",
+    "creditBefore": "Question types as implemented in 1KA (",
+    "creditUrl": "https://www.1ka.si",
+    "creditAfter": "), developed at FDV, University of Ljubljana.",
+    "licenses": "Code: MIT. Text: CC BY 4.0. Fonts: SIL OFL 1.1.",
+    "external": "1ka.si ↗"
+  },
+  "spec": {
+    "intro": {
+      "title": "Intro text (Label)",
+      "hook": "Words, no answers. Sets the content.",
+      "what": "Not a real question, because respondents can't answer it. Used to address respondents at the start, or for explanations between questions.",
+      "when": "Welcome text; a title before each new topic section.",
+      "stem": "Good morning! A few quick questions about how your day begins. There are no right answers, so just answer as you like.",
+      "settings": [
+        { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default" },
+        { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "" }
+      ]
+    },
+    "single": {
+      "title": "Categories – single answer",
+      "hook": "One choice. Clean, decisive.",
+      "what": "Respondents select 1 answer from predefined categories. An \"Other\" category makes it semi-open, and missing values such as \"Don't know\" or \"Not applicable\" can be added.",
+      "when": "Mutually exclusive answers: one status, one preference.",
+      "stem": "What do you usually drink first thing in the morning?",
+      "options": ["Coffee", "Tea", "Water", "Something else"],
+      "settings": [
+        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Vertical" },
+        { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fixed" },
+        { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" }
+      ]
+    },
+    "multi": {
+      "title": "Categories – multiple answers",
+      "hook": "Tick everything that's true.",
+      "what": "Respondents can select one or more answers from the categories. An \"Other\" category is advisable if the list may be incomplete.",
+      "when": "Lists where several answers can apply at once.",
+      "stem": "Which of these do you usually do before starting your day?",
+      "note": "Several answers possible",
+      "options": ["Shower", "Have breakfast", "Exercise", "Follow the news", "Other (please specify)"],
+      "settings": [
+        { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Several answers possible" },
+        { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "" },
+        { "nameSl": "Postavitev", "nameEn": "Layout", "value": "Vertical" }
+      ]
+    },
+    "grid": {
+      "title": "Classic table (single answer)",
+      "hook": "One scale, many items, and it reshapes itself for phones.",
+      "what": "The most convenient way to show several items that share the same answers: rows are items, columns are answer options.",
+      "when": "Rating several aspects on one scale.",
+      "stem": "How much do you agree with the following statements?",
+      "rows": ["I slept well last night", "I feel rested right now", "I'm looking forward to today"],
+      "cols": ["Disagree", "Neither agree nor disagree", "Agree"],
+      "settings": [
+        { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
+        { "nameSl": "Prilagoditev tabele na računalniku / na mobilni napravi", "nameEn": "Table adaptation on computer / on mobile device", "value": "Default" },
+        { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "No" }
+      ]
+    },
+    "text": {
+      "title": "Text",
+      "hook": "Their words, unfiltered.",
+      "what": "An open question for short or longer text. Harder to analyse later.",
+      "when": "When answers can't be anticipated, e.g. comments or explanations.",
+      "stem": "If you could plan your perfect slow morning, what would it look like?",
+      "settings": [
+        { "nameSl": "Velikost", "nameEn": "Size", "value": "3 lines" },
+        { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
+        { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" }
+      ]
+    },
+    "number": {
+      "title": "Number",
+      "hook": "Exact numbers, with limits built in.",
+      "what": "Used to enter numbers, with an optional unit field and limits (whole digits, decimals, min, max, a warning when exceeded).",
+      "when": "Counts, amounts, durations.",
+      "stem": "In what year were you born?",
+      "placeholder": "1990",
+      "settings": [
+        { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "On the right" },
+        { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
+        { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" }
+      ]
+    },
+    "if": {
+      "title": "Condition (IF)",
+      "hook": "Answer one question, and the next one appears.",
+      "what": "Conditions (IFs) make sure only certain people answer certain questions. The condition is based on an answer to an earlier question; operators are =, ≠, >, ≥, <, ≤; questions between IF and ENDIF are shown only when it holds.",
+      "when": "Follow-up questions for a subgroup; skipping what doesn't apply.",
+      "stem": "What do you usually drink first thing in the morning?",
+      "options": ["Coffee", "Tea", "Water", "Something else"],
+      "revealed": {
+        "badge": "IF (1) Q1 = [1]",
+        "stem": "How do you usually take your coffee?",
+        "options": ["Black", "With milk", "With sugar", "With milk and sugar", "Other (please specify)"]
+      },
+      "settings": [
+        { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT" },
+        { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Depending on condition · Always · Never" },
+        { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" }
+      ]
+    }
+  }
+}
