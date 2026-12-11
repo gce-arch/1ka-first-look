@@ -125,7 +125,7 @@
       "settings": [
         { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT" },
         { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Depending on condition · Always · Never" },
-        { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF-> on an answer option" }
+        { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" }
       ]
     }
   }

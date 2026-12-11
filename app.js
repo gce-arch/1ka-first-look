@@ -188,9 +188,11 @@ function createInfo(specimen) {
     const row = node("li");
     const name = node("span", "setting-name", setting.nameSl);
     name.lang = "sl";
-    const english = node("span", "setting-en", setting.nameEn);
-    english.lang = "en";
-    name.append(english);
+    if (state.language === "en") {
+      const english = node("span", "setting-en", setting.nameEn);
+      english.lang = "en";
+      name.append(english);
+    }
     row.append(name);
     if (setting.value) row.append(node("span", "setting-value", setting.value));
     list.append(row);
