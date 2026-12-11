@@ -123,9 +123,9 @@
         "options": ["Črno", "Z mlekom", "S sladkorjem", "Z mlekom in sladkorjem", "Drugo (dopišite)"]
       },
       "settings": [
-        { "nameSl": "IF (4) Q4 = [1]", "nameEn": "Operator", "value": "AND, AND NOT, OR, OR NOT" },
+        { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT" },
         { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Glede na pogoj · Vedno · Nikoli" },
-        { "nameSl": "IF→", "nameEn": "Follow-up condition", "value": "IF→" }
+        { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF-> pri odgovoru" }
       ]
     }
   }

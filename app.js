@@ -186,8 +186,11 @@ function createInfo(specimen) {
   const list = node("ul", "settings");
   for (const setting of copy(`${base}.settings`)) {
     const row = node("li");
-    const name = node("span", "setting-name", state.language === "sl" ? setting.nameSl : setting.nameEn);
-    if (state.language === "en" && setting.nameSl !== setting.nameEn) name.append(node("span", "setting-sl", setting.nameSl));
+    const name = node("span", "setting-name", setting.nameSl);
+    name.lang = "sl";
+    const english = node("span", "setting-en", setting.nameEn);
+    english.lang = "en";
+    name.append(english);
     row.append(name);
     if (setting.value) row.append(node("span", "setting-value", setting.value));
     list.append(row);
@@ -299,8 +302,9 @@ function gridView() {
   } else {
     const frame = node("div", "phone-frame");
     spec.rows.forEach((row, rowIndex) => {
-      const fieldset = node("fieldset", "phone-item");
-      fieldset.dataset.flip = `grid-${rowIndex}`;
+      const item = node("div", "phone-item");
+      item.dataset.flip = `grid-${rowIndex}`;
+      const fieldset = node("fieldset");
       fieldset.append(node("legend", "", row));
       fieldset.append(optionList({
         options: spec.cols,
@@ -308,7 +312,8 @@ function gridView() {
         selected: state.grid[rowIndex],
         onChange: index => { state.grid[rowIndex] = index; }
       }));
-      frame.append(fieldset);
+      item.append(fieldset);
+      frame.append(item);
     });
     container.append(frame);
   }
