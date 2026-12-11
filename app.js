@@ -221,7 +221,7 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
           onChange(index, true);
         }
       };
-      field.addEventListener("focus", select);
+      field.addEventListener("click", select);
       field.addEventListener("input", () => { select(); onOther(field.value); });
       row.append(field);
     }
