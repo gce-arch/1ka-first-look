@@ -26,9 +26,11 @@
     "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
     "inKa": "in 1KA:",
     "newTab": " (opens in a new tab)",
+    "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types" },
     "settingsLevel": "Settings level",
     "basic": "Basic",
     "advanced": "Advanced",
+    "conditionTypes": "Condition types",
     "defaultTag": "default",
     "theme": "Theme",
     "midnight": "Midnight",
@@ -36,29 +38,32 @@
     "link": {
       "oneka": { "label": "1KA", "url": "https://www.1ka.si/d/en" },
       "panel": { "label": "1KA Panel", "url": "https://panel.1ka.si/en/" },
-      "cdi": { "label": "Centre for Social Informatics (CDI)", "url": "https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics" }
+      "cdi": { "label": "Centre for Social Informatics (CDI)", "url": "https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics" },
+      "websm": { "label": "WebSM", "url": "https://websm.org/" }
     },
     "disclaimer": "Unofficial beta demo, provided as is, without guarantees. For real surveys, use [1KA](https://www.1ka.si) or [1KA Arnes](https://1ka.arnes.si/index.php?lang_id=2).",
     "credit": "Elements as implemented in [1KA](https://www.1ka.si), developed at the [University of Ljubljana](https://www.uni-lj.si/en), [Faculty of Social Sciences](https://www.fdv.uni-lj.si/en), [Centre for Social Informatics](https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics).",
-    "licenses": "Code: MIT. Text: CC BY 4.0. Fonts: Fraunces, Source Sans 3 and Space Grotesk, SIL OFL 1.1."
+    "licenses": "Code: MIT. Text: CC BY 4.0. Fonts: Fraunces, Source Sans 3 and Space Grotesk, SIL OFL 1.1.",
+    "privacy": "Your answers stay on this page only and are gone when you close it.",
+    "privacyStrong": "Nothing is saved or sent, and no cookies are used."
   },
   "spec": {
     "intro": {
-      "title": "Intro text (Label)",
+      "title": "Introduction",
       "hook": "Words, no answers. Sets the content.",
       "what": "Not a real question, because respondents can't answer it. Used to address respondents at the start, or for explanations between questions.",
       "when": "Welcome text; a title before each new topic section.",
       "stem": "Good morning! A few quick questions about how your day begins. There are no right answers, so just answer as you like.",
       "settings": {
         "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default" },
-        "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "" },
+        "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Off" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" },
-        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "None" },
-        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Off" }
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "None" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Locked question for editing", "value": "Off" }
       }
     },
     "single": {
-      "title": "Categories – single answer",
+      "title": "Single answer",
       "hook": "One choice. Clean, decisive.",
       "what": "Respondents select 1 answer from predefined categories. An \"Other\" category makes it semi-open, and missing values such as \"Don't know\" or \"Not applicable\" can be added.",
       "when": "Mutually exclusive answers: one status, one preference.",
@@ -68,17 +73,17 @@
         "layout": {
           "nameSl": "Postavitev",
           "nameEn": "Layout",
-          "value": { "vertical": "Vertical", "horizontal": "Horizontal below the question" }
+          "value": { "vertical": "Vertical", "horizontal": "Horizontal below question" }
         },
-        "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Randomise answers", "value": "Fixed" },
-        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "" },
+        "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Order answers", "value": "Fixed" },
+        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "Ordinal" },
         "columns": { "nameSl": "Več stolpcev", "nameEn": "Multiple columns", "value": "No" },
-        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "No" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "No" },
         "results": { "nameSl": "Prikaz rezultatov", "nameEn": "Show results", "value": "Off" }
       }
     },
     "multi": {
-      "title": "Categories – multiple answers",
+      "title": "Multiple answer",
       "hook": "Tick everything that's true.",
       "what": "Respondents can select one or more answers from the categories. An \"Other\" category is advisable if the list may be incomplete.",
       "when": "Lists where several answers can apply at once.",
@@ -90,15 +95,15 @@
         "layout": {
           "nameSl": "Postavitev",
           "nameEn": "Layout",
-          "value": { "vertical": "Vertical", "horizontal": "Horizontal below the question" }
+          "value": { "vertical": "Vertical", "horizontal": "Horizontal below question" }
         },
-        "maxLimit": { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit the maximum number of answers", "value": "No" },
-        "minLimit": { "nameSl": "Omejitev izbire minimalnega števila možnih odgovorov", "nameEn": "Limit the minimum number of answers", "value": "No" },
-        "hideButtons": { "nameSl": "Skrij izbirne gumbe", "nameEn": "Hide choice buttons", "value": "Off" }
+        "maxLimit": { "nameSl": "Omejitev izbire maksimalnega števila možnih odgovorov", "nameEn": "Limit maximum selected answers", "value": "No" },
+        "minLimit": { "nameSl": "Omejitev izbire minimalnega števila možnih odgovorov", "nameEn": "Limit minimum selected answers", "value": "No" },
+        "hideButtons": { "nameSl": "Skrij izbirne gumbe", "nameEn": "Hide checkbox buttons", "value": "Off" }
       }
     },
     "grid": {
-      "title": "Classic table (single answer)",
+      "title": "Single answer table",
       "hook": "One scale, many items, and it reshapes itself for phones.",
       "what": "The most convenient way to show several items that share the same answers: rows are items, columns are answer options.",
       "when": "Rating several aspects on one scale.",
@@ -106,46 +111,46 @@
       "rows": ["I slept well last night", "I feel rested right now", "I'm looking forward to today"],
       "cols": ["Disagree", "Neither agree nor disagree", "Agree"],
       "settings": {
-        "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Number of answers – horizontal", "value": "3" },
+        "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
         "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "No" },
-        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Table adaptation on computer", "value": "Default" },
-        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Table adaptation on mobile device", "value": "Default" },
-        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Pre-selected answer", "value": "No" }
+        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Optimization of 'Table' on desktop computer", "value": "Default" },
+        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Optimization of 'Table' on mobile device", "value": "Default" },
+        "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "No" }
       }
     },
     "text": {
-      "title": "Text",
+      "title": "Text input",
       "hook": "Their words, unfiltered.",
-      "what": "An open question for short or longer text. Harder to analyse later.",
+      "what": "An open question for short or longer text. Harder to analyze later.",
       "when": "When answers can't be anticipated, e.g. comments or explanations.",
       "stem": "If you could plan your perfect slow morning, what would it look like?",
       "settings": {
         "size": {
           "nameSl": "Velikost",
           "nameEn": "Size",
-          "value": { "1": "1 line", "3": "3 lines" }
+          "value": { "1": "1 line", "3": "Three lines" }
         },
         "width": { "nameSl": "Širina", "nameEn": "Width", "value": "60" },
-        "fields": { "nameSl": "Oken", "nameEn": "Number of fields", "value": "1" },
-        "answerList": { "nameSl": "Seznam odgovorov pod vprašanjem", "nameEn": "List of answers under the question", "value": "Off" },
+        "fields": { "nameSl": "Oken", "nameEn": "Boxes", "value": "1" },
+        "answerList": { "nameSl": "Seznam odgovorov pod vprašanjem", "nameEn": "List of previous answers under the question", "value": "Off" },
         "disabled": { "nameSl": "Onemogočeno vprašanje", "nameEn": "Disabled question", "value": "Off" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" }
       }
     },
     "number": {
-      "title": "Number",
+      "title": "Numeric input",
       "hook": "Exact numbers, with limits built in.",
       "what": "Used to enter numbers, with an optional unit field and limits (whole digits, decimals, min, max, a warning when exceeded).",
       "when": "Counts, amounts, durations.",
       "stem": "In what year were you born?",
       "placeholder": "1990",
       "settings": {
-        "unit": { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "On the right" },
-        "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Number of whole places / decimal places", "value": "4 / 0" },
-        "minMax": { "nameSl": "Min / Max", "nameEn": "Min / Max", "value": "" },
+        "unit": { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "On right" },
+        "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Integer digits / Decimal digits", "value": "4 / 0" },
+        "minMax": { "nameSl": "Min / Max", "nameEn": "Lower limit / Upper limit", "value": "" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" },
-        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Timer settings", "value": "None" },
-        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Question locked for editing", "value": "Off" }
+        "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "None" },
+        "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Locked question for editing", "value": "Off" }
       }
     },
     "if": {
@@ -154,18 +159,35 @@
       "what": "Conditions (IFs) make sure only certain people answer certain questions. The condition is based on an answer to an earlier question; operators are =, ≠, >, ≥, <, ≤; questions between IF and ENDIF are shown only when it holds.",
       "when": "Follow-up questions for a subgroup; skipping what doesn't apply.",
       "stem": "What do you usually drink first thing in the morning?",
-      "options": ["Coffee", "Tea", "Water", "Something else"],
+      "options": ["Coffee", "Tea", "Water", "Something else", "None of the above"],
       "revealed": {
-        "badge": "IF (1) Q1 = [1]",
-        "stem": "How do you usually take your coffee?",
-        "options": ["Black", "With milk", "With sugar", "With milk and sugar", "Other (please specify)"]
+        "coffee": {
+          "badge": "IF (1) Q1 = [1]",
+          "stem": "How do you usually take your coffee?",
+          "options": ["Black", "With milk", "With sugar", "With milk and sugar", "Other (please specify)"]
+        },
+        "tea": {
+          "badge": "IF (2) Q1 = [2]",
+          "stem": "What kind of tea do you usually drink?",
+          "options": ["Black tea", "Green tea", "Herbal or fruit tea", "Other (please specify)"]
+        },
+        "water": {
+          "badge": "IF (3) Q1 = [3]",
+          "stem": "What kind of water do you usually drink?",
+          "options": ["Still", "Sparkling", "Flavored", "Other (please specify)"]
+        }
       },
+      "settingsTitle": "Condition settings",
       "settings": {
-        "operator": { "nameSl": "Operator", "nameEn": "Operator", "value": "IF (4) Q4 = [1], combined with AND, AND NOT, OR, OR NOT" },
-        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Show condition content", "value": "Depending on condition · Always · Never" },
-        "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" }
-      },
-      "advancedNote": "1KA's condition settings have no advanced tab."
+        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "An earlier answer = or ≠ a value; join several with AND or OR" },
+        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "If condition is met · Always · Never" },
+        "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" },
+        "question": { "nameSl": "Vprašanje", "nameEn": "Question", "value": "Answer to an earlier question, e.g. Q1 = [1]" },
+        "randomGroups": { "nameSl": "Naključne skupine", "nameEn": "Random groups", "value": "Groups by sequence number, e.g. for experiments" },
+        "calculation": { "nameSl": "Kalkulacija", "nameEn": "Calculation", "value": "Calculation based on answer values" },
+        "quota": { "nameSl": "Kvota", "nameEn": "Quota", "value": "Respondent limit: whole survey or one answer" },
+        "device": { "nameSl": "Naprava", "nameEn": "Device", "value": "Computer, Phone, Tablet or Robot" }
+      }
     }
   }
 }

@@ -9,7 +9,7 @@
   const LAYERS = [[0.26, 0.35, 140, 0.6], [0.3, 0.5, 70, 1], [0.36, 0.7, 30, 1.5]]; // [alpha, depth, count, radius]
   const reduce = matchMedia(REDUCE);
   let watch, bg, canvas, ctx, stars, raf = 0, width = 0, height = 0, scale = 1;
-  let px = 0, py = 0, tx = 0, ty = 0, scroll = 0, resizeTimer = 0, paneFrame = 0, pane = null, hit = null;
+  let px = 0, py = 0, tx = 0, ty = 0, scroll = 0, resizeTimer = 0, paneFrame = 0, pane = null, hit = null, grainRatio = 0, grainUrl = "";
 
   const make = (tag, className, parent) => {
     const element = document.createElement(tag);
@@ -39,12 +39,40 @@
     })));
   }
 
+  // Fine film grain for the glass panes: a small tile drawn once in code, one tile pixel per device pixel so it stays sharp on high-DPI screens
+  function grain() {
+    const ratio = Math.min(devicePixelRatio || 1, 3);
+    if (grainRatio === ratio) return;
+    grainRatio = ratio;
+    const side = Math.round(128 * ratio);
+    const tile = make("canvas");
+    tile.width = tile.height = side;
+    const g = tile.getContext("2d");
+    const image = g.createImageData(side, side);
+    let seed = 11;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < image.data.length; i += 4) {
+      const light = random() < 0.5;
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = light ? 255 : 0;
+      image.data[i + 3] = Math.round(random() ** 2 * (light ? 16 : 30));
+    }
+    g.putImageData(image, 0, 0);
+    tile.toBlob(blob => {
+      if (!blob || !stats.active) return;
+      const previous = grainUrl;
+      grainUrl = URL.createObjectURL(blob);
+      root.style.setProperty("--o-grain", `url("${grainUrl}") 0 0/${side / ratio}px ${side / ratio}px repeat`);
+      if (previous) URL.revokeObjectURL(previous);
+    });
+  }
+
   function resize() {
     scale = Math.min(devicePixelRatio || 1, 1.5);
     width = innerWidth;
     height = innerHeight;
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
+    grain();
     if (!stats.running) draw(0);
   }
 
@@ -152,6 +180,10 @@
     pane?.style.removeProperty("--mx");
     pane?.style.removeProperty("--my");
     pane = hit = null;
+    root.style.removeProperty("--o-grain");
+    if (grainUrl) URL.revokeObjectURL(grainUrl);
+    grainUrl = "";
+    grainRatio = 0;
     bg.remove();
     bg = canvas = ctx = stars = null;
   }
