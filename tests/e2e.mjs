@@ -1,4 +1,4 @@
-// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the Mark III additions N1-N16).
+// Click-through acceptance tests for 1KA First Look (Mark I 1-11, Mark II M1-M9, O1-O8 and the later additions N1-N19).
 // Not part of the site: needs Node 18+, playwright-core and Chrome. Serve the repo first (python3 -m http.server 8123), then:
 //   PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs CHROME=/usr/bin/google-chrome node tests/e2e.mjs [id,id,...]
 // BASELINE_URL (optional) points at a server running the previous version; only O7 uses it.
@@ -62,7 +62,12 @@ const showsText = (haystack, needle) => {
 // Contrast: read colors, hide the text, screenshot, sample the pixels behind each element and report the worst ratio.
 const luminance = rgb => rgb.map(value => { const c = value / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-const parseColor = value => { const m = value.match(/[\d.]+/g).map(Number); return { rgb: m.slice(0, 3), alpha: m.length > 3 ? m[3] : 1 }; };
+const parseColor = value => {
+  const srgb = value.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/i);
+  if (srgb) return { rgb: [1, 2, 3].map(index => Number(srgb[index]) * 255), alpha: srgb[4] === undefined ? 1 : Number(srgb[4]) };
+  const m = value.match(/[\d.]+/g).map(Number);
+  return { rgb: m.slice(0, 3), alpha: m.length > 3 ? m[3] : 1 };
+};
 
 async function samplePixels(page, rects) {
   const base64 = (await page.screenshot()).toString("base64");
@@ -105,7 +110,11 @@ async function contrastAudit(page, selectors, { icons = false } = {}) {
         if (!icons && !own) continue;
         const size = parseFloat(style.fontSize);
         const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-        const fade = Number(style.opacity);
+        let fade = 1;
+        for (let node = element; node; node = node.parentElement) {
+          const value = Number(getComputedStyle(node).opacity);
+          if (value > 0 && value < 1) fade *= value;
+        }
         const withFade = color => {
           if (!(fade > 0 && fade < 1)) return color;
           const parts = color.match(/[\d.]+/g);
@@ -148,7 +157,7 @@ async function contrastAudit(page, selectors, { icons = false } = {}) {
   return { ...worst, count };
 }
 
-const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.info h2,.hook,.type-caption,.section-label,.setting-main,.setting-sub,.setting-value,.setting-tag,.settings-note,.manual a,.card-number,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
+const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
 
 const tests = [];
 const test = (id, name, themes, fn) => tests.push({ id, name, themes, fn });
@@ -182,11 +191,19 @@ test("3", "Grid answers carry between PC and Phone, labels fully visible", THEME
     await s.page.locator('input[name="grid-0"][value="1"]').check();
     await s.page.locator('input[name="grid-2"][value="2"]').check();
     const fits = () => s.page.evaluate(() => ({ h: document.documentElement.scrollWidth <= innerWidth, cut: [...document.querySelectorAll("#grid th span, #grid label span, #grid legend")].filter(item => item.scrollWidth > item.clientWidth + 1).length }));
+    const checkWording = async where => {
+      if (lang !== "sl") return;
+      const text = await s.page.locator("#grid").innerText();
+      check(text.includes("Se niti strinjam niti ne strinjam"), `${where} missing new SL scale wording`);
+      check(!text.includes("Niti se strinjam niti se ne strinjam"), `${where} still has old SL scale wording`);
+    };
     eq(await fits(), { h: true, cut: 0 }, `${lang} PC fit`);
+    await checkWording("PC");
     await s.page.locator("#grid .pill-group button").nth(1).click();
     await s.page.waitForTimeout(600);
     eq([await checked(s.page, "grid-0"), await checked(s.page, "grid-2")], [1, 2], `${lang} phone answers`);
     eq(await fits(), { h: true, cut: 0 }, `${lang} phone fit`);
+    await checkWording("Phone");
     await s.page.locator("#grid .pill-group button").first().click();
     await s.page.waitForTimeout(600);
     eq([await checked(s.page, "grid-0"), await checked(s.page, "grid-2")], [1, 2], `${lang} back to PC answers`);
@@ -255,7 +272,7 @@ test("8", "Keyboard: Tab reaches every control with a visible ring, arrows move 
     if (!info.ring && info.tag !== "BODY") ringless.push(info.key);
   }
   eq(ringless, [], "focus without ring");
-  for (const key of ["language-en", "language-sl", "theme-omega", "theme-midnight", "single-layout-vertical", "grid-device-pc", "text-lines-1", "text-answer", "number-answer", "if-driver-0"]) check(seen.has(key), `Tab never reached ${key}`);
+  for (const key of ["language-en", "language-sl", "theme", "single-layout-vertical", "grid-device-pc", "text-lines-1", "text-answer", "number-answer", "if-driver-0"]) check(seen.has(key), `Tab never reached ${key}`);
   check([...seen].filter(key => key.includes("opens in a new tab")).length >= 4 + 1, "header or manual links not reached");
   await s.page.locator('input[name="single"]').first().focus();
   await s.page.keyboard.press("ArrowDown");
@@ -286,7 +303,8 @@ test("10", "Text size toggle keeps the text", THEMES, async theme => {
 const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [3, 3], if: [3, 5] };
 test("11", "Reduced motion, info cards, footer", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), reduced: true });
-  eq(await s.page.$$eval(".info .type-caption", items => items.map(item => item.textContent.replace(/^in 1KA:\s*/, ""))), specimens.map(item => item.slType), "type names");
+  eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => en.spec[id].title), "element names on the example cards");
+  eq(await s.page.$$eval(".info", cards => cards.map(card => card.firstElementChild.className)), IDS.map(() => "hook"), "info cards open with the tagline");
   for (const id of IDS) {
     const basic = await s.page.locator(`#${id} .settings li`).count();
     await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
@@ -339,8 +357,12 @@ test("M3", "Settings names", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
   for (const id of IDS) {
     await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+    const entries = Object.values(en.spec[id].settings);
     for (const row of await s.page.locator(`#${id} .settings li`).all()) {
-      check(await row.locator(".setting-main").count() === 1 && (await row.locator(".setting-sub").innerText()).startsWith("in 1KA:"), `EN row without in 1KA: in ${id}`);
+      const main = row.locator(".setting-main");
+      const name = await main.innerText().catch(() => "");
+      check(await main.count() === 1 && await row.locator(".setting-sub").count() === 0, `EN row still has an in 1KA line in ${id}`);
+      check(entries.some(entry => entry.nameEn === name), `EN name ${name} in ${id}`);
     }
   }
   await setLang(s.page, "sl");
@@ -375,8 +397,8 @@ const LINKS = {
   sl: { oneka: "https://www.1ka.si", panel: "https://panel.1ka.si/", cdi: "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko", websm: "https://websm.org/" }
 };
 const LABELS = {
-  en: { oneka: "1KA", panel: "1KA Panel", cdi: "Centre for Social Informatics (CDI)", websm: "WebSM" },
-  sl: { oneka: "1KA", panel: "1KA panel", cdi: "Center za družboslovno informatiko (CDI)", websm: "WebSM" }
+  en: { oneka: "1KA – OneClickSurvey", panel: "1KA Panel", cdi: "Centre for Social Informatics (CDI)", websm: "WebSM" },
+  sl: { oneka: "1KA – EnKlikAnketa", panel: "1KA panel", cdi: "Center za družboslovno informatiko (CDI)", websm: "WebSM" }
 };
 const NEW_TAB = { en: " (opens in a new tab)", sl: " (odpre se v novem zavihku)" };
 const norm = url => new URL(url).href;
@@ -389,21 +411,21 @@ test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign reques
     const links = await s.page.$$eval(".header-link", items => items.map(item => ({ href: item.href, label: item.getAttribute("aria-label"), tip: item.querySelector(".tip").textContent, target: item.target, rel: item.rel, glyph: item.querySelector(".glyph")?.textContent.replace(/\s+/g, ""), img: !!item.querySelector("img") })));
     eq(links.map(item => item.href), Object.values(LINKS[lang]).map(norm), `${lang} hrefs`);
     eq(links.map(item => item.label), Object.values(LABELS[lang]).map(label => label + NEW_TAB[lang]), `${lang} labels`);
-    eq(links.map(item => item.glyph), lang === "sl" ? ["1KA", "1KAPANEL", "CDI", "WebSMKNJIGA"] : ["1KA", "1KAPANEL", "CDI", "WebSMBOOK"], `${lang} glyphs`);
+    eq(links.map(item => item.glyph), lang === "sl" ? ["1KAANKETE", "1KAPANEL", "CDIRAZISKAVE", "WebSMKNJIGA"] : ["1KASURVEYS", "1KAPANEL", "CDIRESEARCH", "WebSMBOOK"], `${lang} glyphs`);
     check(links.every(item => item.tip === item.label && item.target === "_blank" && /noopener/.test(item.rel) && item.glyph && !item.img), `${lang} link attributes`);
   }
   await noReload(s.page);
   await s.page.locator(".header-link").nth(2).hover();
-  await s.page.waitForTimeout(350);
-  eq(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity), "1", "tooltip on hover");
+  await s.page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".header-link:nth-child(3) .tip")).opacity) >= 0.99, null, { timeout: 1500 });
+  check(Number(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity)) >= 0.99, "tooltip on hover");
   await s.page.mouse.move(5, 300);
   await s.page.goto(`${BASE}/${hashFor("en", theme)}`);
   await s.page.reload();
   await s.page.waitForSelector(".specimen");
   for (let i = 0; i < 12 && !(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)"))); i++) await s.page.keyboard.press("Tab");
   check(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)")), "Tab did not reach the links");
-  await s.page.waitForTimeout(800);
-  eq(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity), "1", "tooltip on keyboard focus");
+  await s.page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".header-link:nth-child(3) .tip")).opacity) >= 0.99, null, { timeout: 1500 });
+  check(Number(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity)) >= 0.99, "tooltip on keyboard focus");
   const foreign = s.requests.filter(request => /^https?:/.test(request.url) && new URL(request.url).host !== new URL(BASE).host);
   eq(foreign, [], "foreign requests");
   eq(s.requests.filter(request => /\.(svg|ico|png|jpe?g|gif|webp)(\?|$)/.test(request.url)), [], "icon files requested");
@@ -467,7 +489,7 @@ test("M8", "Settings level toggle: two separate lists", THEMES, async theme => {
   eq(await s.page.locator("#if .settings-note").count(), 0, "the old IF note is gone");
   await s.page.locator("#grid .pill-group:not(.level-toggle) button").nth(1).click();
   await setLang(s.page, "sl");
-  await s.page.locator(`[data-focus='theme-${theme === "omega" ? "midnight" : "omega"}']`).click();
+  await s.page.locator(".theme-toggle").click();
   await s.page.waitForTimeout(300);
   for (const id of IDS) check(await s.page.locator(`#${id} .level-toggle button`).nth(1).getAttribute("aria-pressed") === "true", `${id} level lost`);
   await s.close();
@@ -495,15 +517,15 @@ test("O1", "Switch and deep links; Omega is the default", ["-"], async () => {
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme), "omega", "default theme");
   await mark(s.page);
   await s.page.locator('#single input[value="2"]').check();
-  await s.page.locator("[data-focus='theme-midnight']").click();
-  await s.page.waitForTimeout(500);
+  await s.page.locator(".theme-toggle").click();
+  await s.page.waitForFunction(() => !document.documentElement.dataset.theme, null, { timeout: 2000 });
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme ?? "midnight"), "midnight", "after click");
   eq(await checked(s.page, "single"), 2, "answer kept");
   await noReload(s.page);
   await setLang(s.page, "sl");
   eq(await s.page.evaluate(() => location.hash), "#sl/midnight", "hash after language switch in Midnight");
-  await s.page.locator("[data-focus='theme-omega']").click();
-  await s.page.waitForTimeout(500);
+  await s.page.locator(".theme-toggle").click();
+  await s.page.waitForFunction(() => document.documentElement.dataset.theme === "omega", null, { timeout: 2000 });
   eq(await s.page.evaluate(() => [document.documentElement.dataset.theme, location.hash]), ["omega", "#sl"], "back to Omega");
   await s.close();
   for (const [hash, theme, lang, room] of [["#sl/midnight", "midnight", "sl", ""], ["#sl/omega", "omega", "sl", ""], ["#en/grid/omega", "omega", "en", "grid"], ["#sl/grid", "omega", "sl", "grid"], ["#en/grid/midnight", "midnight", "en", "grid"], ["#sl", "omega", "sl", ""]]) {
@@ -595,7 +617,7 @@ test("O6", "Backdrop-filter forced off stays readable; Tab reaches every icon", 
   await s.close();
 });
 
-test("O7", "Midnight parity: the six unchanged cards match the previous version (DOM and computed styles)", ["midnight"], async theme => {
+test("O7", "Midnight parity: specimen cards match the previous Midnight version except the element title and visual-hierarchy upgrades", ["midnight"], async () => {
   if (!BASELINE) throw Object.assign(new Error("BASELINE_URL not set"), { notRun: true });
   const diffs = [];
   const signature = id => {
@@ -608,16 +630,34 @@ test("O7", "Midnight parity: the six unchanged cards match the previous version 
       for (const child of row.querySelectorAll("*")) skip.add(child);
     }
     return [card, ...card.querySelectorAll("*")].filter(element => !skip.has(element)).map(element => {
+      // The card number is now the element title. Its box, the top row's height and margin, and the toggle's auto margin (now taken up by the title) are the intended difference.
+      if (element.matches(".card-title, .card-number")) return "card-title-slot";
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
-      const height = narrow && element.querySelector(".other-input") ? "*" : Math.round(rect.height);
-      return [element.tagName, element.className, element.children.length ? "" : element.textContent, Math.round(rect.width), height, ...props.map(prop => style[prop])].join("|");
+      const topRow = element.matches(".card-top, .card-top > .pill-group");
+      const stem = element.matches("legend, .question-title, .intro-copy");
+      const wrapsHeight = element.matches(".card-top, .specimen, legend, .question-title, .intro-copy, fieldset, .note, .options, .option-row, .option-label, .grid-view, .grid-table, thead, tbody, tr, th, td, .phone-frame, .phone-item") || (element.tagName === "DIV" && !!element.querySelector(":scope > .grid-view")) || (!narrow && element.matches(".grid-table span, .option-label span")) || (narrow && element.querySelector(".other-input"));
+      // Desktop cards widened ~10%, stems enlarged ~10%, and cards gained an accent shadow/glow; compare all untouched properties and mobile widths strictly.
+      const width = !narrow ? "*" : Math.round(rect.width);
+      const height = wrapsHeight ? "*" : Math.round(rect.height);
+      const values = props.map(prop => {
+        if (topRow && prop === "margin") return "*";
+        if (element === card && prop === "boxShadow") return "*";
+        if (stem && (prop === "fontSize" || prop === "lineHeight" || (element.matches(".intro-copy") && prop === "margin"))) return "*";
+        return style[prop];
+      });
+      // The intro stem and the Slovenian neutral scale option changed wording; treat the previous wording as the same slot.
+      const text = element.children.length ? "" : element.textContent
+        .replace("There are no right answers,", "There are no wrong answers,")
+        .replace("Pravilnih odgovorov ni,", "Napačnih odgovorov ni,")
+        .replace("Niti se strinjam niti se ne strinjam", "Se niti strinjam niti ne strinjam");
+      return [element.tagName, element.className, text, width, height, ...values].join("|");
     });
   };
   for (const lang of ["en", "sl"]) for (const [w, h] of [[1440, 900], [390, 844]]) {
     const sigs = [];
     for (const base of [BASELINE, BASE]) {
-      const s = await open({ hash: `#${lang}/${base === BASE ? theme : ""}`.replace(/\/$/, ""), w, h, base, reduced: true });
+      const s = await open({ hash: `#${lang}/midnight`, w, h, base, reduced: true });
       const row = {};
       for (const id of ["intro", "single", "multi", "grid", "text", "number"]) row[id] = await s.page.evaluate(signature, id);
       sigs.push(row);
@@ -626,7 +666,7 @@ test("O7", "Midnight parity: the six unchanged cards match the previous version 
     for (const id of Object.keys(sigs[0])) {
       const [old, now] = [sigs[0][id], sigs[1][id]];
       const at = old.findIndex((line, index) => line !== now[index]);
-      if (old.length !== now.length || at >= 0) diffs.push(`${lang} ${w} ${id}: ${at >= 0 ? `old ${old[at].slice(0, 90)} / new ${(now[at] || "").slice(0, 90)}` : "element count"}`);
+      if (old.length !== now.length || at >= 0) diffs.push(`${lang} ${w} ${id}: ${at >= 0 ? `old ${old[at].slice(0, 120)} / new ${(now[at] || "").slice(0, 120)}` : "element count"}`);
     }
   }
   eq(diffs, [], "specimen cards that differ from main");
@@ -663,17 +703,22 @@ test("N1", "Omega polish: 12 px grid padding, intro card above the fold, Midnigh
   }
 });
 
-test("N2", "Manual links in every info card and once in the footer", THEMES, async theme => {
-  const urls = { sl: "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", en: "https://www.oneclicksurvey.com/d/help/manuals/question-types" };
+test("N2", "Manual links: question types everywhere except the IF card, which uses conditions", THEMES, async theme => {
+  const types = { sl: "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", en: "https://www.oneclicksurvey.com/d/help/manuals/question-types" };
+  const conditions = { sl: "https://www.1ka.si/d/pomoc/vodic-za-uporabnike/urejanje/vprasalnik/pogoji", en: "https://www.oneclicksurvey.com/d/help/user-guide/edit/questionnaire/conditions" };
   const s = await open({ hash: hashFor("en", theme) });
   await mark(s.page);
   for (const lang of ["en", "sl", "en"]) {
     if (lang !== (await s.page.evaluate(() => document.documentElement.lang))) await setLang(s.page, lang);
     const data = lang === "en" ? en : sl;
-    const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info").lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
-    eq(links.length, 8, `${lang} link count`);
+    eq(data.ui.manual.url, types[lang], `${lang} question-types url`);
+    eq(data.ui.manual.conditions, conditions[lang], `${lang} conditions url`);
+    const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, room: item.closest(".room")?.id || "footer", inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info").lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
+    eq(links.map(item => item.room), [...IDS, "footer"], `${lang} order`);
     eq([links.filter(item => item.inInfo).length, links.filter(item => item.inFooter).length], [7, 1], `${lang} placement`);
-    check(links.every(item => item.href === norm(urls[lang]) && item.target === "_blank" && /noopener/.test(item.rel) && item.text === data.ui.manual.label && item.label === data.ui.manual.label + NEW_TAB[lang] && item.last && item.size <= 15), `${lang} link details ${JSON.stringify(links[0])}`);
+    const wrong = links.filter(item => item.href !== norm(item.room === "if" ? conditions[lang] : types[lang]) || item.target !== "_blank" || !/noopener/.test(item.rel) || item.text !== data.ui.manual.label || item.label !== data.ui.manual.label + NEW_TAB[lang] || !item.last || item.size > 15);
+    eq(wrong, [], `${lang} link details`);
+    eq(links.filter(item => item.href === norm(conditions[lang])).map(item => item.room), ["if"], `${lang} only the IF card uses conditions`);
     check(!/question types|tipi vprašanj/i.test(links.map(item => item.text).join()), "manual text says question types");
   }
   await noReload(s.page);
@@ -758,10 +803,81 @@ test("N5", "Omega grain: made in code, DPR-sharp, no extra backdrop layers", THE
 
 test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active marked", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
-  const info = await s.page.evaluate(() => [...document.querySelectorAll(".language-toggle button")].map(button => ({ name: button.querySelector(".lang-code").textContent, sub: button.querySelector(".lang-sub").textContent, subHidden: button.querySelector(".lang-sub").getAttribute("aria-hidden"), flag: !!button.querySelector("svg.flag"), fills: [...button.querySelectorAll("svg.flag rect")].map(rect => rect.getAttribute("fill")), below: button.querySelector(".lang-sub").getBoundingClientRect().top >= button.querySelector(".lang-code").getBoundingClientRect().bottom - 1, text: button.textContent })));
-  eq(info.map(item => [item.name, item.sub, item.subHidden, item.flag, item.below]), [["EN", "US", "true", true, true], ["SL", "SI", "true", true, true]], "button structure");
-  check(info[0].fills.length >= 8 && info[0].fills.includes("#3F5FD0") && info[0].fills.includes("#E0364C"), "EN stripes and canton");
-  eq(info[1].fills, ["#FFFFFF", "#3F5FD0", "#E0364C"], "SL bands");
+  const info = await s.page.evaluate(() => [...document.querySelectorAll(".language-toggle button")].map(button => {
+    const flag = button.querySelector("svg.flag");
+    const rects = [...flag.querySelectorAll("rect")].map(rect => rect.getAttribute("fill"));
+    const paths = [...flag.querySelectorAll("path")].map(path => path.getAttribute("fill"));
+    const bands = [...flag.querySelectorAll(":scope > path")].map(path => path.getAttribute("fill"));
+    const coatGroup = flag.querySelector("g");
+    const uses = coatGroup ? [...coatGroup.querySelectorAll("use")].map(use => use.getAttribute("xlink:href") || use.getAttribute("href")) : [];
+    const coatPaths = coatGroup ? [...coatGroup.querySelectorAll("path")].map(path => ({ id: path.id || null, fill: path.getAttribute("fill") })) : [];
+    const btnBox = button.getBoundingClientRect();
+    const flagBox = flag.getBoundingClientRect();
+    const faceBox = button.querySelector(".lang-face").getBoundingClientRect();
+    const glass = getComputedStyle(button, "::before");
+    const canton = flag.querySelector('rect[fill="#002147"]')?.getBoundingClientRect() || null;
+    const stripes = [...flag.querySelectorAll('rect[fill="#BB133E"]')].map(rect => rect.getBoundingClientRect());
+    const coatBox = coatGroup?.getBoundingClientRect() || null;
+    return {
+      name: button.querySelector(".lang-code").textContent,
+      sub: button.querySelector(".lang-sub").textContent,
+      subHidden: button.querySelector(".lang-sub").getAttribute("aria-hidden"),
+      flag: flag.getAttribute("shape-rendering"),
+      viewBox: flag.getAttribute("viewBox"),
+      rootFill: flag.getAttribute("fill"),
+      radius: getComputedStyle(button).borderRadius,
+      fills: rects,
+      bands,
+      uses,
+      coatPaths,
+      stars: paths.filter(fill => fill === "#FFFFFF").length,
+      below: button.querySelector(".lang-sub").getBoundingClientRect().top >= button.querySelector(".lang-code").getBoundingClientRect().bottom - 1,
+      text: button.textContent,
+      kids: [...button.children].map(child => child.className.baseVal || child.className),
+      btnBox: { left: btnBox.left, right: btnBox.right, top: btnBox.top, bottom: btnBox.bottom, width: btnBox.width, height: btnBox.height },
+      flagBox: { width: flagBox.width, height: flagBox.height },
+      faceLeft: faceBox.left,
+      glass: { blur: glass.backdropFilter, shadow: glass.boxShadow, bg: glass.backgroundImage },
+      canton: canton ? { left: canton.left, top: canton.top, width: canton.width } : null,
+      stripesRight: stripes.map(rect => rect.right),
+      coat: coatBox ? { left: coatBox.left, right: coatBox.right, top: coatBox.top, bottom: coatBox.bottom } : null
+    };
+  }));
+  eq(info.map(item => [item.name, item.sub, item.subHidden, item.below]), [["EN", "US", "true", true], ["SL", "SI", "true", true]], "button structure");
+  eq(info.map(item => item.kids), [["flag flag-en", "lang-face"], ["flag flag-sl", "lang-face"]], "identical structure");
+  eq(info.map(item => item.flag), ["geometricPrecision", "geometricPrecision"], "crisp vectors");
+  for (const item of info) {
+    check(Math.abs(item.btnBox.width - 64) <= 0.5 && Math.abs(item.btnBox.height - 44) <= 0.5 && item.radius === "8px", `button size/radius ${JSON.stringify({ w: item.btnBox.width, h: item.btnBox.height, r: item.radius })}`);
+    check(Math.abs(item.flagBox.width - item.btnBox.width) <= 1 && Math.abs(item.flagBox.height - item.btnBox.height) <= 1, `flag fits button ${JSON.stringify(item)}`);
+    check(item.glass.blur === "none" && item.glass.shadow !== "none" && item.glass.bg.includes("linear-gradient"), `language glass without blur ${JSON.stringify(item.glass)}`);
+  }
+  eq(info[0].fills.filter(fill => fill === "#BB133E").length, 7, "seven red stripes");
+  eq(info[0].fills.filter(fill => fill === "#FFFFFF").length, 6, "six white stripes");
+  eq(info[0].fills.at(-1), "#002147", "blue canton over the stripes");
+  eq(info[0].stars, 50, "fifty stars");
+  check(info[0].canton && info[0].canton.width < info[0].btnBox.width * 0.6 && info[0].canton.left >= info[0].btnBox.left - 1 && info[0].canton.top >= info[0].btnBox.top - 1, `EN canton visible ${JSON.stringify(info[0].canton)}`);
+  check(info[0].stripesRight.every(right => right >= info[0].btnBox.right - 1), `EN stripes full width ${JSON.stringify(info[0].stripesRight)}`);
+  eq([info[1].viewBox, info[1].rootFill], ["0 0 240 120", "#00f"], "SL Wikimedia viewBox and root fill");
+  eq(info[1].bands, ["red", null, "#fff"], "SL Wikimedia bands");
+  eq(info[1].uses, ["#a", "#a", "#b"], "SL Wikimedia star and wave clones");
+  eq(info[1].coatPaths, [{ id: null, fill: null }, { id: "a", fill: "#ff0" }, { id: null, fill: "#fff" }, { id: "b", fill: null }, { id: null, fill: "red" }], "SL Wikimedia coat of arms paths");
+  check(info[1].coat && info[1].coat.left >= info[1].btnBox.left + 3 && info[1].coat.top >= info[1].btnBox.top + 2 && info[1].coat.bottom <= info[1].btnBox.bottom - 2 && info[1].coat.right <= info[1].faceLeft - 1, `SL coat of arms uncropped and clear of plate ${JSON.stringify(info[1].coat)} vs ${info[1].faceLeft}`);
+  const platesAt = () => s.page.evaluate(() => {
+    const plates = [...document.querySelectorAll(".language-toggle button")].map(button => {
+      const box = button.getBoundingClientRect();
+      const face = button.querySelector(".lang-face").getBoundingClientRect();
+      return { w: face.width, h: face.height, dx: (face.left + face.right) / 2 - (box.left + box.right) / 2, dy: (face.top + face.bottom) / 2 - (box.top + box.bottom) / 2, bw: box.width, bh: box.height, r: getComputedStyle(button).borderRadius };
+    });
+    return { plates, scroll: document.documentElement.scrollWidth <= innerWidth };
+  });
+  const samePlates = (where, reading) => {
+    const [enPlate, slPlate] = reading.plates;
+    check(Math.abs(enPlate.w - slPlate.w) <= 0.5 && Math.abs(enPlate.h - slPlate.h) <= 0.5, `${where} plate size ${enPlate.w}x${enPlate.h} vs ${slPlate.w}x${slPlate.h}`);
+    check(Math.abs(enPlate.dx - slPlate.dx) <= 0.5 && Math.abs(enPlate.dy - slPlate.dy) <= 0.5, `${where} plate offset ${JSON.stringify(reading.plates)}`);
+    check(Math.abs(enPlate.dx) <= 0.5 && Math.abs(enPlate.dy) <= 0.5 && Math.abs(slPlate.dx) <= 0.5 && Math.abs(slPlate.dy) <= 0.5, `${where} plates centered ${JSON.stringify(reading.plates)}`);
+    check(Math.abs(enPlate.bw - 64) <= 0.5 && Math.abs(enPlate.bh - 44) <= 0.5 && Math.abs(slPlate.bw - 64) <= 0.5 && Math.abs(slPlate.bh - 44) <= 0.5 && enPlate.r === "8px" && slPlate.r === "8px" && reading.scroll, `${where} buttons ${JSON.stringify(reading.plates)}`);
+  };
+  samePlates("1440", await platesAt());
   check(!/[^\x20-\x7E]/.test(info.map(item => item.text).join("")), "emoji or non-ASCII in button text");
   eq(await s.page.getByRole("button", { name: "EN", exact: true }).count(), 1, "accessible name EN");
   for (const lang of ["en", "sl"]) {
@@ -769,12 +885,20 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
     const result = await contrastAudit(s.page, ".lang-code,.lang-sub");
     console.log(`      N6 ${theme}/${lang}: lowest letter/label contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
     check(result.count >= 20 && result.ratio >= 4.5, `lowest ${result.ratio.toFixed(2)} on ${result.what}`);
+    const flagVar = await s.page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--flag-opacity")));
+    eq(flagVar, 0.5, `${theme} --flag-opacity`);
+    const opacity = await s.page.$$eval(".language-toggle .flag", items => items.map(item => Number(getComputedStyle(item).opacity)));
+    check(opacity.length === 2 && opacity.every(value => Math.abs(value - 0.5) < 0.02), `flag opacity ${opacity}`);
     eq(await s.page.$$eval(".language-toggle button", items => items.map(button => button.getAttribute("aria-pressed"))), lang === "en" ? ["true", "false"] : ["false", "true"], "active button");
     await s.page.evaluate(() => window.scrollTo(0, 0));
     const shots = [];
     for (const index of [0, 1]) shots.push(await s.page.locator(".language-toggle button").nth(index).screenshot());
     check(Buffer.compare(shots[0], shots[1]) !== 0, "buttons identical");
   }
+  await s.page.setViewportSize({ width: 1280, height: 800 });
+  samePlates("1280", await platesAt());
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  samePlates("390", await platesAt());
   await s.close();
 });
 
@@ -788,13 +912,15 @@ test("N7", "US spelling in English text", ["repo"], async () => {
   eq(offenders, [], "British spellings (the official name 'Centre for Social Informatics' is the only allowed one)");
 });
 
-test("N8", "Default theme: Omega first and default, Midnight second, backdrop-filter fallback", ["omega"], async () => {
+test("N8", "Default theme is Omega; one theme button names the current theme; backdrop-filter fallback", ["omega"], async () => {
   const s = await open({ hash: "#en" });
-  eq(await s.page.$$eval(".theme-toggle button", items => items.map(item => [item.textContent, item.getAttribute("aria-pressed")])), [["Omega", "true"], ["Midnight", "false"]], "switch order and state");
+  eq(await s.page.locator(".theme-toggle").count(), 1, "one theme button");
+  eq(await s.page.locator(".theme-label, .theme-switch").count(), 0, "old theme label and pill are gone");
+  eq([await s.page.locator(".theme-toggle").getAttribute("aria-label"), await s.page.locator(".theme-toggle").getAttribute("aria-pressed")], ["Theme: Omega", "true"], "EN omega");
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme), "omega", "no segment opens Omega");
   await setLang(s.page, "sl");
   eq(await s.page.evaluate(() => location.hash), "#sl", "Omega leaves no theme segment");
-  eq(await s.page.$$eval(".theme-toggle button", items => items.map(item => item.textContent)), ["Omega", "Polnoč"], "SL switch order");
+  eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), "Tema: Omega", "SL label");
   await s.close();
   const none = "const supports = CSS.supports.bind(CSS); CSS.supports = (...args) => /backdrop-filter/.test(args.join()) ? false : supports(...args);";
   const f1 = await open({ hash: "#sl", init: none });
@@ -805,34 +931,27 @@ test("N8", "Default theme: Omega first and default, Midnight second, backdrop-fi
   await f2.close();
 });
 
-test("N9", "EN: type names as 'in 1KA: <name>', no Slovenian outside those lines; SL unchanged", THEMES, async theme => {
+test("N9", "EN mode shows no in 1KA captions and none of the Slovenian setting names", THEMES, async theme => {
+  const slNames = [...new Set(Object.values(en.spec).flatMap(spec => Object.values(spec.settings).filter(entry => entry.nameSl && entry.nameSl !== entry.nameEn).map(entry => entry.nameSl)))];
   const s = await open({ hash: hashFor("en", theme) });
-  const captions = await s.page.$$eval(".info .type-caption", items => items.map(item => ({ text: item.textContent, transform: getComputedStyle(item).textTransform, sl: item.querySelector("span")?.lang, color: getComputedStyle(item).color, cls: item.className })));
-  eq(captions.map(item => item.text), specimens.map(item => `in 1KA: ${item.slType}`), "EN captions");
-  check(captions.every(item => item.transform === "none" && item.sl === "sl" && item.cls.includes("in-ka")), "caption style");
-  const sub = await s.page.$eval(".setting-sub", item => getComputedStyle(item).color);
-  check(captions.every(item => item.color === sub), `caption color differs from the settings pattern ${captions[0].color} / ${sub}`);
-  for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
-  const rest = await s.page.evaluate(() => {
-    const clone = document.body.cloneNode(true);
-    clone.querySelectorAll(".setting-sub, .type-caption.in-ka").forEach(item => item.remove());
-    return { text: clone.textContent, slLang: clone.querySelectorAll("[lang='sl']").length, labels: [...clone.querySelectorAll("[aria-label],[title]")].map(item => `${item.getAttribute("aria-label")}|${item.title}`).join("\n") };
-  });
-  const enFlat = new Map(flat(en));
-  const slStrings = flat(sl).filter(([key, value]) => typeof value === "string" && value.length > 3 && enFlat.get(key) !== value && !key.endsWith(".url") && !key.endsWith("nameEn") && !value.startsWith("["));
-  eq(slStrings.filter(([, value]) => (rest.text + rest.labels).includes(value)).map(([key]) => key), [], "Slovenian strings in EN mode");
-  eq(rest.slLang, 0, "lang=sl elements outside in-1KA lines");
-  await setLang(s.page, "sl");
-  const slCaptions = await s.page.$$eval(".info .type-caption", items => items.map(item => ({ text: item.textContent, transform: getComputedStyle(item).textTransform, cls: item.className })));
-  check(slCaptions.every((item, index) => item.text === specimens[index].slType && item.transform === "uppercase" && !item.cls.includes("in-ka")), `SL captions changed: ${JSON.stringify(slCaptions[0])}`);
+  let blob = "";
+  for (const id of IDS) {
+    for (const index of [0, 1]) {
+      await s.page.locator(`#${id} .level-toggle button`).nth(index).click();
+      blob += await s.page.evaluate(() => `${document.body.textContent}\n${[...document.querySelectorAll("[aria-label],[title]")].map(item => `${item.getAttribute("aria-label") || ""} ${item.getAttribute("title") || ""}`).join("\n")}`);
+    }
+  }
+  check(!blob.includes("in 1KA:"), "in 1KA: still visible in EN");
+  eq(slNames.filter(name => showsText(blob, name)), [], "nameSl strings in EN mode");
+  eq(await s.page.$$eval(".type-caption, .setting-sub, [lang='sl']", items => items.length), 0, "caption elements");
   await s.close();
 });
 
 test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
   const expect = {
-    en: [{ text: "1KA", sub: "" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDI", sub: "" }, { text: "WebSMBOOK", sub: "BOOK" }],
-    sl: [{ text: "1KA", sub: "" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDI", sub: "" }, { text: "WebSMKNJIGA", sub: "KNJIGA" }]
+    en: [{ text: "1KASURVEYS", sub: "SURVEYS" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDIRESEARCH", sub: "RESEARCH" }, { text: "WebSMBOOK", sub: "BOOK" }],
+    sl: [{ text: "1KAANKETE", sub: "ANKETE" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDIRAZISKAVE", sub: "RAZISKAVE" }, { text: "WebSMKNJIGA", sub: "KNJIGA" }]
   };
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
@@ -840,18 +959,35 @@ test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1
       const glyph = link.querySelector(".glyph");
       const box = link.getBoundingClientRect();
       const g = glyph.getBoundingClientRect();
+      const markBox = glyph.querySelector(".glyph-mark").getBoundingClientRect();
+      const subBox = glyph.querySelector(".glyph-sub").getBoundingClientRect();
       const linkColor = getComputedStyle(link).color;
       const parts = [...glyph.querySelectorAll(".glyph-mark,.glyph-sub")].map(part => getComputedStyle(part));
-      return { text: glyph.textContent.replace(/\s+/g, ""), sub: link.querySelector(".glyph-sub")?.textContent ?? "", accents: glyph.querySelectorAll(".glyph-accent").length, colors: parts.map(part => part.color), linkColor, weight: parts.map(part => part.fontWeight), opacity: parts.map(part => part.opacity), img: link.querySelectorAll("img").length, w: box.width, h: box.height, label: link.getAttribute("aria-label"), inside: g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5 };
+      return {
+        text: glyph.textContent.replace(/\s+/g, ""),
+        sub: link.querySelector(".glyph-sub")?.textContent ?? "",
+        accents: glyph.querySelectorAll(".glyph-accent").length,
+        colors: parts.map(part => part.color),
+        linkColor,
+        weight: parts.map(part => part.fontWeight),
+        opacity: parts.map(part => part.opacity),
+        img: link.querySelectorAll("img").length,
+        w: box.width,
+        h: box.height,
+        markDx: Math.abs((markBox.left + markBox.right) / 2 - (box.left + box.right) / 2),
+        subDx: Math.abs((subBox.left + subBox.right) / 2 - (box.left + box.right) / 2),
+        label: link.getAttribute("aria-label"),
+        inside: g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5
+      };
     }));
     r.forEach((item, index) => {
       const want = expect[lang][index];
       eq([item.text, item.sub], [want.text, want.sub], `${lang} glyph ${index}`);
       check(item.img === 0 && item.accents === 0 && item.colors.length > 0 && item.colors.every(color => color === item.linkColor), `${lang} color ${index}: ${item.colors.join(" ")} vs ${item.linkColor}`);
       check(item.weight.every(weight => weight === "400") && item.opacity.every(opacity => opacity === "0.85"), `${lang} weight ${index}: ${item.weight.join(" ")} ${item.opacity.join(" ")}`);
-      check(item.w >= 44 && item.h >= 44 && item.inside && item.label.endsWith(NEW_TAB[lang]), `${lang} fit ${index}: ${JSON.stringify(item)}`);
+      check(item.w >= 44 && item.h >= 44 && Math.abs(item.w - r[0].w) <= 0.5 && Math.abs(item.h - r[0].h) <= 0.5 && item.inside && item.markDx <= 1.5 && item.subDx <= 1.5 && item.label.endsWith(NEW_TAB[lang]), `${lang} fit ${index}: ${JSON.stringify(item)}`);
     });
-    if (lang === "sl") check(!/\bBOOK\b/.test(await s.page.evaluate(() => document.body.innerText)), "BOOK visible in SL");
+    if (lang === "sl") check(!/\b(SURVEYS|RESEARCH|BOOK)\b/.test(await s.page.evaluate(() => document.body.innerText)), "English link label visible in SL");
     const result = await contrastAudit(s.page, ".glyph-mark,.glyph-sub");
     console.log(`      N10 ${theme}/${lang}: lowest glyph contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
     check(result.count > 0 && result.ratio >= 4.5, `glyph contrast ${result.ratio.toFixed(2)} on ${result.what}`);
@@ -910,7 +1046,7 @@ test("N12", "IF card: Basic / Condition types, five condition types, note remove
     const rows = await s.page.$$eval("#if .settings li", items => items.map(item => ({ main: item.querySelector(".setting-main")?.textContent ?? item.querySelector(".setting-name").textContent, sub: item.querySelector(".setting-sub")?.textContent ?? null, desc: item.querySelector(".setting-desc").textContent, height: item.querySelector(".setting-desc").getBoundingClientRect().height, lang: item.querySelector("[lang='sl']")?.textContent ?? null })));
     eq(rows.map(row => [row.main, row.desc]), want.types.map(([name, desc]) => [name, desc]), `${lang} rows`);
     if (lang === "en") {
-      eq(rows.map(row => row.sub), want.types.map(([, , sl]) => `in 1KA: ${sl}`), "muted in 1KA lines");
+      check(rows.every(row => row.sub === null && row.lang === null), "EN condition types must not show in 1KA lines");
       check(rows.every(row => row.height < 24), `EN values must be one line: ${rows.map(row => row.height)}`);
     } else {
       check(rows.every(row => row.sub === null && row.lang === null), "SL rows must show Slovenian names only");
@@ -940,7 +1076,8 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
       eq(await read(id), expected[id][1], `${id} Advanced`);
     }
   }
-  eq(await s.page.$$eval(".info h2", items => items.map(item => item.textContent)), ["Introduction", "Single answer", "Multiple answer", "Single answer table", "Text input", "Numeric input", "Condition (IF)"], "room type names");
+  eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), ["Introduction", "Single answer", "Multiple answer", "Single answer table", "Text input", "Numeric input", "Condition (IF)"], "room type names");
+  eq(await s.page.$$eval(".info h2", items => items.length), 0, "titles are not on the info card");
   for (const id of ["single", "multi"]) {
     await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).nth(1).click();
     await s.page.locator(`#${id} .level-toggle button`).first().click();
@@ -948,6 +1085,7 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
   }
   eq(await s.page.locator("#intro .settings li").filter({ hasText: "Question is mandatory" }).locator(".setting-tag").count(), 0, "mandatory has no default tag");
   await setLang(s.page, "sl");
+  eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => sl.spec[id].title), "SL room names");
   for (const id of ["intro", "single", "if"]) await s.page.locator(`#${id} .level-toggle button`).first().click();
   const slBasic = await s.page.evaluate(() => {
     const read = id => [...document.querySelectorAll(`#${id} .settings li`)].map(item => [item.querySelector(".setting-name").textContent, item.querySelector(".setting-value")?.textContent ?? ""]);
@@ -1040,6 +1178,337 @@ test("N16", "Footer privacy line, tidy at 390 and 1280", THEMES, async theme => 
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
   check(readme.includes(`${copy.en[0]} **${copy.en[1]}**`), "README privacy line");
   check(!readme.includes("Answers remain in the browser"), "old README sentence");
+});
+
+test("N17", "Card titles and the theme button fit at 390 and 1280, one h1, info opens with the tagline", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const data = lang === "en" ? en : sl;
+    for (const [w, h] of [[390, 844], [1280, 800]]) {
+      const s = await open({ hash: hashFor(lang, theme), w, h });
+      const r = await s.page.evaluate(() => {
+        const headings = [...document.querySelectorAll("h1, h2, h3, h4")].map(item => Number(item.tagName[1]));
+        const titles = [...document.querySelectorAll(".room")].map(room => {
+          const title = room.querySelector(":scope > .room-stage .card-title");
+          const card = room.querySelector(".specimen");
+          const tb = title.getBoundingClientRect();
+          const cb = card.getBoundingClientRect();
+          return { text: title.textContent, tag: title.tagName, inside: tb.left >= cb.left - 1 && tb.right <= cb.right + 1 && tb.top >= cb.top - 1 && tb.bottom <= cb.bottom + 1, clipped: title.scrollWidth > title.clientWidth + 1 };
+        });
+        const button = document.querySelector(".theme-toggle");
+        const languages = document.querySelector(".language-toggle").getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        const header = document.querySelector("header");
+        const radius = parseFloat(getComputedStyle(button).borderRadius);
+        return {
+          headings,
+          titles,
+          h1: document.querySelectorAll("h1").length,
+          infoH2: document.querySelectorAll(".info h2").length,
+          hooks: [...document.querySelectorAll(".info")].map(info => info.firstElementChild.className),
+          hookText: [...document.querySelectorAll(".info .hook")].map(item => item.textContent),
+          label: button.getAttribute("aria-label"),
+          pressed: button.getAttribute("aria-pressed"),
+          tip: button.querySelector(".tip").textContent,
+          round: radius >= box.width / 2 - 1,
+          size: [Math.round(box.width), Math.round(box.height)],
+          sameRow: Math.abs((box.top + box.bottom) / 2 - (languages.top + languages.bottom) / 2) <= 12,
+          after: box.left >= languages.right - 2,
+          scroll: document.documentElement.scrollWidth <= innerWidth,
+          header: header.scrollWidth <= header.clientWidth + 1
+        };
+      });
+      const where = `${theme} ${lang} ${w}`;
+      eq(r.h1, 1, `${where} h1 count`);
+      check(r.headings[0] === 1 && r.headings.every((level, index) => index === 0 || level <= r.headings[index - 1] + 1), `${where} heading order ${r.headings}`);
+      eq(r.titles.map(item => item.text), IDS.map(id => data.spec[id].title), `${where} titles`);
+      check(r.titles.every(item => item.tag === "H2" && item.inside && !item.clipped), `${where} title fit ${JSON.stringify(r.titles)}`);
+      eq(r.infoH2, 0, `${where} info heading`);
+      eq(r.hooks, IDS.map(() => "hook"), `${where} info opens with the tagline`);
+      eq(r.hookText, IDS.map(id => data.spec[id].hook), `${where} taglines`);
+      eq([r.label, r.tip, r.pressed], [`${data.ui.theme}: ${data.ui[theme]}`, `${data.ui.theme}: ${data.ui[theme]}`, theme === "omega" ? "true" : "false"], `${where} theme name`);
+      check(r.round && r.size[0] >= 44 && r.size[1] >= 44 && Math.abs(r.size[0] - r.size[1]) <= 1 && r.sameRow && r.after && r.scroll && r.header, `${where} layout ${JSON.stringify({ size: r.size, sameRow: r.sameRow, after: r.after, scroll: r.scroll, header: r.header })}`);
+      await s.close();
+    }
+  }
+});
+
+test("N18", "One click toggles Omega and Midnight and the URL theme segment", THEMES, async theme => {
+  const other = theme === "omega" ? "midnight" : "omega";
+  const names = { en: { omega: "Theme: Omega", midnight: "Theme: Midnight" }, sl: { omega: "Tema: Omega", midnight: "Tema: Polnoč" } };
+  const hashForTheme = (lang, next) => next === "midnight" ? `#${lang}/midnight` : `#${lang}`;
+  for (const [w, h] of [[390, 844], [1280, 800]]) {
+    const s = await open({ hash: hashFor("en", theme), w, h });
+    const read = () => s.page.evaluate(() => {
+      const button = document.querySelector(".theme-toggle");
+      const glyph = button.querySelector("svg.theme-glyph");
+      const shapes = [...glyph.querySelectorAll("circle, path")].map(shape => ({ tag: shape.tagName, fill: shape.getAttribute("fill"), stroke: shape.getAttribute("stroke"), r: shape.getAttribute("r") }));
+      const bBox = button.getBoundingClientRect();
+      const gBox = glyph.getBoundingClientRect();
+      return {
+        theme: document.documentElement.dataset.theme ?? "midnight",
+        hash: location.hash,
+        label: button.getAttribute("aria-label"),
+        pressed: button.getAttribute("aria-pressed"),
+        tip: button.querySelector(".tip").textContent,
+        shapes,
+        dx: Math.abs((gBox.left + gBox.right) / 2 - (bBox.left + bBox.right) / 2),
+        dy: Math.abs((gBox.top + gBox.bottom) / 2 - (bBox.top + bBox.bottom) / 2),
+        w: Math.round(bBox.width),
+        h: Math.round(bBox.height),
+        scroll: document.documentElement.scrollWidth <= innerWidth
+      };
+    });
+    let state = await read();
+    eq(state.theme, theme, `${w} start`);
+    eq([state.label, state.tip, state.pressed], [names.en[theme], names.en[theme], theme === "omega" ? "true" : "false"], `${w} EN name`);
+    const outline = state.shapes.filter(shape => shape.tag === "path" && shape.fill === "none" && shape.stroke === "currentColor");
+    const thumbHole = state.shapes.filter(shape => shape.tag === "circle" && shape.fill === "none" && shape.stroke === "currentColor");
+    const dots = state.shapes.filter(shape => shape.tag === "circle" && shape.stroke === "none" && shape.fill && shape.fill !== "currentColor" && shape.fill !== "none");
+    check(outline.length === 1 && thumbHole.length === 1 && dots.length === 4 && new Set(dots.map(dot => dot.fill)).size === 4 && state.dx <= 1 && state.dy <= 1 && state.w >= 44 && state.h >= 44 && state.scroll, `${w} palette ${JSON.stringify(state)}`);
+    await s.page.locator(".theme-toggle").click();
+    await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, other, { timeout: 2000 });
+    state = await read();
+    eq([state.theme, state.hash, state.label, state.pressed], [other, hashForTheme("en", other), names.en[other], other === "omega" ? "true" : "false"], `${w} after one click`);
+    const ring = await s.page.evaluate(() => {
+      const button = document.querySelector(".theme-toggle");
+      button.blur();
+      button.focus({ focusVisible: true });
+      const style = getComputedStyle(button);
+      return document.activeElement === button && style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2;
+    });
+    check(ring, `${w} focus ring`);
+    await s.page.locator(".theme-toggle").click();
+    await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, theme, { timeout: 2000 });
+    state = await read();
+    eq([state.theme, state.hash], [theme, hashForTheme("en", theme)], `${w} click back`);
+    await s.close();
+  }
+  const s = await open({ hash: hashFor("sl", theme), w: 1280, h: 800 });
+  eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), names.sl[theme], "SL current");
+  await s.page.locator(".theme-toggle").click();
+  await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, other, { timeout: 2000 });
+  eq(await s.page.evaluate(() => [document.documentElement.dataset.theme ?? "midnight", location.hash, document.querySelector(".theme-toggle").getAttribute("aria-label")]), [other, hashForTheme("sl", other), names.sl[other]], "SL toggle");
+  await s.close();
+});
+
+test("N19", "Question card lifts forward; info and chrome sit back and clear contrast", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800 });
+  const knobs = await s.page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    return {
+      dim: root.getPropertyValue("--chrome-dim").trim(),
+      darken: root.getPropertyValue("--chrome-darken").trim(),
+      infoDim: root.getPropertyValue("--info-dim").trim(),
+      infoDarken: root.getPropertyValue("--info-darken").trim(),
+      dimTarget: Number(root.getPropertyValue("--chrome-dim")),
+      darkTarget: Number(root.getPropertyValue("--chrome-darken")),
+      infoDimTarget: Number(root.getPropertyValue("--info-dim")),
+      infoDarkTarget: Number(root.getPropertyValue("--info-darken"))
+    };
+  });
+  eq([knobs.dim, knobs.darken, knobs.infoDim, knobs.infoDarken], [".88", ".95", ".87", ".94"], `${theme} knobs`);
+
+  const readBatch = async selectors => s.page.evaluate(list => list.map(sel => {
+    const element = document.querySelector(sel);
+    let opacity = 1, brightness = 1;
+    for (let node = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      opacity *= Number(style.opacity);
+      for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
+    }
+    return [sel, { opacity, brightness }];
+  }), selectors);
+
+  const reveal = async roomId => {
+    await s.page.evaluate(id => document.getElementById(id).scrollIntoView({ behavior: "instant", block: "center" }), roomId);
+    await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
+  };
+
+  // Top-of-page chrome, #intro info panel, and #intro specimen
+  const chromeTop = await readBatch([
+    "header", ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
+    "#hero h1", ".hero-subline", ".scroll-cue", "#index", "#index a", "#intro .card-title"
+  ]);
+  const infoTop = await readBatch(["#intro .info", "#intro .hook", "#intro .section-label", "#intro .info .pill-group", "#intro .manual a"]);
+  const questionTop = await readBatch(["#intro .specimen", "#intro .intro-copy"]);
+
+  // Verify on-screen pixel difference on header and #intro .info before scrolling away
+  await s.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await s.page.waitForTimeout(150);
+  const beforeHeader = (await s.page.locator("header").screenshot()).toString("base64");
+  const beforeInfo = (await s.page.locator("#intro .info").screenshot()).toString("base64");
+  const unDim = await s.page.addStyleTag({ content: ":root{--chrome-dim:1!important;--chrome-darken:1!important;--info-dim:1!important;--info-darken:1!important}" });
+  await s.page.waitForTimeout(80);
+  const afterHeader = (await s.page.locator("header").screenshot()).toString("base64");
+  const afterInfo = (await s.page.locator("#intro .info").screenshot()).toString("base64");
+  await unDim.evaluate(node => node.remove());
+  const pixelDiff = await s.page.evaluate(async pairs => {
+    const decode = async b64 => {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const cv = new OffscreenCanvas(bmp.width, bmp.height);
+      const cx = cv.getContext("2d");
+      cx.drawImage(bmp, 0, 0);
+      return cx.getImageData(0, 0, bmp.width, bmp.height).data;
+    };
+    const out = {};
+    for (const [name, aB64, bB64] of pairs) {
+      const [a, b] = [await decode(aB64), await decode(bB64)];
+      let max = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+        if (d > max) max = d;
+      }
+      out[name] = max;
+    }
+    return out;
+  }, [["header", beforeHeader, afterHeader], ["info", beforeInfo, afterInfo]]);
+  check(pixelDiff.header >= 10 && pixelDiff.info >= 15, `${theme} visible pixel diff ${JSON.stringify(pixelDiff)}`);
+
+  await reveal("single");
+  const chromeSingle = await readBatch(["#single .card-title", "#single .card-top .pill-group"]);
+  const infoSingle = await readBatch(["#single .info", "#single .hook", "#single .section-label", "#single .settings"]);
+  const questionSingle = await readBatch(["#single legend", "#single .option-label", '#single input[type="radio"]']);
+  await reveal("grid");
+  const questionGrid = await readBatch(["#grid .grid-table"]);
+  await reveal("text");
+  const questionText = await readBatch(["#text textarea"]);
+  await reveal("single");
+
+  const hierarchy = await s.page.evaluate(() => {
+    const spec = document.querySelector("#single .specimen").getBoundingClientRect();
+    const info = document.querySelector("#single .info").getBoundingClientRect();
+    const stemSizes = ["#single legend", "#intro .intro-copy", "#grid .question-title", "#text .question-title"]
+      .map(sel => parseFloat(getComputedStyle(document.querySelector(sel)).fontSize));
+    const hookSize = parseFloat(getComputedStyle(document.querySelector("#single .hook")).fontSize);
+    const labelColor = getComputedStyle(document.querySelector("#single .section-label")).color;
+    const nums = labelColor.match(/[\d.]+/g).slice(0, 3).map(v => Number(v) / 255);
+    const max = Math.max(...nums), min = Math.min(...nums), l = (max + min) / 2;
+    const sat = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+    const shadowLayers = getComputedStyle(document.querySelector("#single .specimen")).boxShadow.split(/,(?![^(]*\))/).length;
+    return { specW: spec.width, infoW: info.width, stemSizes, hookSize, sat, shadowLayers };
+  });
+  check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
+  check(hierarchy.stemSizes.every(size => Math.abs(size - 22) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
+  check(hierarchy.hookSize >= 27 && hierarchy.hookSize <= 31, `${theme} 12%-smaller hook size ${hierarchy.hookSize}`);
+  check(hierarchy.sat >= 0.55 && hierarchy.sat <= 0.82, `${theme} soft cyan section-label saturation ${hierarchy.sat}`);
+  check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
+
+  await s.page.evaluate(() => document.getElementById("footer").scrollIntoView({ behavior: "instant" }));
+  const chromeFooter = await readBatch(["footer", "footer p", "footer a"]);
+
+  for (const [sel, val] of [...chromeTop, ...chromeSingle, ...chromeFooter]) {
+    check(Math.abs(val.opacity - knobs.dimTarget) <= 0.02 && Math.abs(val.brightness - knobs.darkTarget) <= 0.02, `${theme} chrome ${sel}: ${JSON.stringify(val)}`);
+  }
+  for (const [sel, val] of [...infoTop, ...infoSingle]) {
+    check(Math.abs(val.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(val.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info ${sel}: ${JSON.stringify(val)}`);
+  }
+  for (const [sel, val] of [...questionTop, ...questionSingle, ...questionGrid, ...questionText]) {
+    check(Math.abs(val.opacity - 1) <= 0.001 && Math.abs(val.brightness - 1) <= 0.001, `${theme} question ${sel}: ${JSON.stringify(val)}`);
+  }
+
+  // Verify hover and keyboard focus restore full strength while keeping info siblings dimmed
+  const interactive = [
+    ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
+    "#single .card-top .pill-group button", "#intro .info .pill-group button",
+    "#intro .manual a", "footer a", "#index a"
+  ];
+  for (const sel of interactive) {
+    await s.page.mouse.move(2, 400);
+    await s.page.evaluate(() => document.activeElement?.blur?.());
+    const loc = s.page.locator(sel).first();
+    await loc.scrollIntoViewIfNeeded();
+    const roomId = await loc.evaluate(el => el.closest(".room")?.id || "");
+    if (roomId) await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
+    await loc.hover();
+    const hovered = await s.page.evaluate(selector => {
+      const read = el => {
+        let opacity = 1, brightness = 1;
+        for (let node = el; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          opacity *= Number(style.opacity);
+          for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
+        }
+        return { opacity, brightness };
+      };
+      return {
+        target: read(document.querySelector(selector)),
+        siblingHook: selector === "#intro .manual a" ? read(document.querySelector("#intro .hook")) : null
+      };
+    }, sel);
+    check(hovered.target.opacity >= 0.99 && Math.abs(hovered.target.brightness - 1) <= 0.01, `${theme} hover ${sel}: ${JSON.stringify(hovered.target)}`);
+    if (hovered.siblingHook) {
+      check(Math.abs(hovered.siblingHook.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(hovered.siblingHook.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info sibling stayed dimmed: ${JSON.stringify(hovered.siblingHook)}`);
+    }
+
+    await s.page.mouse.move(2, 400);
+    const focused = await s.page.evaluate(selector => {
+      const element = document.querySelector(selector);
+      element.blur();
+      element.focus({ focusVisible: true });
+      let opacity = 1, brightness = 1;
+      for (let node = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        opacity *= Number(style.opacity);
+        for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
+      }
+      element.blur();
+      return { opacity, brightness };
+    }, sel);
+    check(focused.opacity >= 0.99 && Math.abs(focused.brightness - 1) <= 0.01, `${theme} focus ${sel}: ${JSON.stringify(focused)}`);
+  }
+
+  const desktopContrast = await contrastAudit(s.page, TEXT_SELECTORS);
+  console.log(`      N19 ${theme} 1280: lowest ${desktopContrast.ratio.toFixed(2)}:1 (needs ${desktopContrast.need}) on ${desktopContrast.what}`);
+  check(desktopContrast.count > 0 && desktopContrast.ratio >= desktopContrast.need, `1280 contrast ${desktopContrast.ratio.toFixed(2)} needs ${desktopContrast.need} on ${desktopContrast.what}`);
+
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await reveal("single");
+  await s.page.evaluate(() => document.querySelector("#single .info").scrollIntoView({ behavior: "instant", block: "center" }));
+  await s.page.waitForTimeout(150);
+  const mobileSingle = await s.page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll("#single .hook,#single .section-label,#single .info p,#single .setting-main,#single .setting-value,#single .setting-tag,#single .manual a,#single .info .pill-group button")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 4 || rect.height < 4 || rect.bottom < 0 || rect.top > innerHeight) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || style.opacity === "0") continue;
+      const node = [...el.childNodes].find(c => c.nodeType === 3 && c.textContent.trim());
+      if (!node) continue;
+      const size = parseFloat(style.fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+      let fade = 1;
+      for (let p = el; p; p = p.parentElement) {
+        const v = Number(getComputedStyle(p).opacity);
+        if (v > 0 && v < 1) fade *= v;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = [...range.getClientRects()].find(line => line.width > 2 && line.height > 2) || rect;
+      const x = Math.max(box.left, 0), y = Math.max(box.top, 0);
+      const w = Math.min(box.right, innerWidth) - x, h = Math.min(box.bottom, innerHeight) - y;
+      if (w < 4 || h < 4) continue;
+      out.push({ rect: { x, y, w, h }, color: style.color, fade, need: large ? 3 : 4.5, what: `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 20)}"` });
+    }
+    return out;
+  });
+  const hideStyle = await s.page.addStyleTag({ content: "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important}" });
+  await s.page.waitForTimeout(80);
+  const mobileSamples = await samplePixels(s.page, mobileSingle.map(item => item.rect));
+  await hideStyle.evaluate(node => node.remove());
+  let mobileWorst = { margin: Infinity, ratio: Infinity, need: 4.5, what: "" };
+  mobileSingle.forEach((item, index) => {
+    const parsed = parseColor(item.color);
+    const alpha = parsed.alpha * item.fade;
+    for (const bg of mobileSamples[index]) {
+      const rgb = parsed.rgb.map((v, i) => v * alpha + bg[i] * (1 - alpha));
+      const val = ratio(rgb, bg);
+      if (val - item.need < mobileWorst.margin) mobileWorst = { margin: val - item.need, ratio: val, need: item.need, what: `${item.what} fg ${rgb.map(Math.round)} bg ${bg}` };
+    }
+  });
+  console.log(`      N19 ${theme} 390: lowest ${mobileWorst.ratio.toFixed(2)}:1 (needs ${mobileWorst.need}) on ${mobileWorst.what}`);
+  check(mobileSingle.length > 0 && mobileWorst.ratio >= mobileWorst.need, `390 contrast ${mobileWorst.ratio.toFixed(2)} needs ${mobileWorst.need} on ${mobileWorst.what}`);
+  await s.close();
 });
 
 // ---------- run ----------

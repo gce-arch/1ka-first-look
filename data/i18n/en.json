@@ -24,9 +24,8 @@
     "otherInput": "Please specify",
     "numberHint": "Use at most 4 whole digits and no decimals.",
     "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
-    "inKa": "in 1KA:",
     "newTab": " (opens in a new tab)",
-    "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types" },
+    "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types", "conditions": "https://www.oneclicksurvey.com/d/help/user-guide/edit/questionnaire/conditions" },
     "settingsLevel": "Settings level",
     "basic": "Basic",
     "advanced": "Advanced",
@@ -36,10 +35,10 @@
     "midnight": "Midnight",
     "omega": "Omega",
     "link": {
-      "oneka": { "label": "1KA", "url": "https://www.1ka.si/d/en" },
-      "panel": { "label": "1KA Panel", "url": "https://panel.1ka.si/en/" },
-      "cdi": { "label": "Centre for Social Informatics (CDI)", "url": "https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics" },
-      "websm": { "label": "WebSM", "url": "https://websm.org/" }
+      "oneka": { "label": "1KA – OneClickSurvey", "sub": "SURVEYS", "url": "https://www.1ka.si/d/en" },
+      "panel": { "label": "1KA Panel", "sub": "PANEL", "url": "https://panel.1ka.si/en/" },
+      "cdi": { "label": "Centre for Social Informatics (CDI)", "sub": "RESEARCH", "url": "https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics" },
+      "websm": { "label": "WebSM", "sub": "BOOK", "url": "https://websm.org/" }
     },
     "disclaimer": "Unofficial beta demo, provided as is, without guarantees. For real surveys, use [1KA](https://www.1ka.si) or [1KA Arnes](https://1ka.arnes.si/index.php?lang_id=2).",
     "credit": "Elements as implemented in [1KA](https://www.1ka.si), developed at the [University of Ljubljana](https://www.uni-lj.si/en), [Faculty of Social Sciences](https://www.fdv.uni-lj.si/en), [Centre for Social Informatics](https://www.fdv.uni-lj.si/en/research/research-centres/department-of-sociology/centre-for-social-informatics).",
@@ -53,7 +52,7 @@
       "hook": "Words, no answers. Sets the content.",
       "what": "Not a real question, because respondents can't answer it. Used to address respondents at the start, or for explanations between questions.",
       "when": "Welcome text; a title before each new topic section.",
-      "stem": "Good morning! A few quick questions about how your day begins. There are no right answers, so just answer as you like.",
+      "stem": "Good morning! A few quick questions about how your day begins. There are no wrong answers, so just answer as you like.",
       "settings": {
         "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default" },
         "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Off" },

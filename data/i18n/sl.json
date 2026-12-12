@@ -24,9 +24,8 @@
     "otherInput": "Dopišite",
     "numberHint": "Uporabite največ 4 cela mesta in brez decimalnih mest.",
     "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
-    "inKa": "v 1KA:",
     "newTab": " (odpre se v novem zavihku)",
-    "manual": { "label": "Več v uradnem priročniku 1KA", "url": "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj" },
+    "manual": { "label": "Več v uradnem priročniku 1KA", "url": "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", "conditions": "https://www.1ka.si/d/pomoc/vodic-za-uporabnike/urejanje/vprasalnik/pogoji" },
     "settingsLevel": "Raven nastavitev",
     "basic": "Osnovno",
     "advanced": "Napredno",
@@ -36,10 +35,10 @@
     "midnight": "Polnoč",
     "omega": "Omega",
     "link": {
-      "oneka": { "label": "1KA", "url": "https://www.1ka.si" },
-      "panel": { "label": "1KA panel", "url": "https://panel.1ka.si/" },
-      "cdi": { "label": "Center za družboslovno informatiko (CDI)", "url": "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko" },
-      "websm": { "label": "WebSM", "url": "https://websm.org/" }
+      "oneka": { "label": "1KA – EnKlikAnketa", "sub": "ANKETE", "url": "https://www.1ka.si" },
+      "panel": { "label": "1KA panel", "sub": "PANEL", "url": "https://panel.1ka.si/" },
+      "cdi": { "label": "Center za družboslovno informatiko (CDI)", "sub": "RAZISKAVE", "url": "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko" },
+      "websm": { "label": "WebSM", "sub": "KNJIGA", "url": "https://websm.org/" }
     },
     "disclaimer": "Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite [1KA](https://www.1ka.si) ali [1KA Arnes](https://1ka.arnes.si).",
     "credit": "Elementi, kot so izvedeni v orodju [1KA](https://www.1ka.si), razvitem na [Univerzi v Ljubljani](https://www.uni-lj.si/), [Fakulteti za družbene vede](https://www.fdv.uni-lj.si/), [Centru za družboslovno informatiko](https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko).",
@@ -53,7 +52,7 @@
       "hook": "Besedilo brez odgovora, ki pripravi vsebino.",
       "what": "Ni pravo vprašanje, ker nanj ni mogoče odgovoriti. Uporablja se za nagovor na začetku ali za pojasnila med vprašanji.",
       "when": "Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom.",
-      "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Pravilnih odgovorov ni, zato odgovarjajte po svoje.",
+      "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Napačnih odgovorov ni, zato odgovarjajte po svoje.",
       "settings": {
         "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
         "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Izklopljeno" },
@@ -109,7 +108,7 @@
       "when": "Ocenjevanje več vidikov na isti lestvici.",
       "stem": "V kolikšni meri se strinjate z naslednjimi trditvami?",
       "rows": ["Sinoči sem dobro spal/-a", "Trenutno se počutim spočit/-a", "Veselim se današnjega dne"],
-      "cols": ["Se ne strinjam", "Niti se strinjam niti se ne strinjam", "Se strinjam"],
+      "cols": ["Se ne strinjam", "Se niti strinjam niti ne strinjam", "Se strinjam"],
       "settings": {
         "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
         "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "Ne" },

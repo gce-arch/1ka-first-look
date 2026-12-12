@@ -24,6 +24,7 @@ let observer;
 let roomObserver;
 let currentRoom = "";
 const SVG_NS = "http://www.w3.org/2000/svg";
+const XLINK_NS = "http://www.w3.org/1999/xlink";
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 // Omega needs backdrop-filter; without it a link with no theme segment opens Midnight
 const supportsBackdrop = CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)");
@@ -110,13 +111,25 @@ function loadOmega() {
   document.body.append(script);
 }
 
+function themeControlLabel() {
+  return `${ui("theme")}: ${ui(state.theme)}`;
+}
+
+function paintThemeButton(button = document.querySelector(".theme-toggle")) {
+  if (!button) return;
+  const label = themeControlLabel();
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(state.theme === "omega"));
+  const tip = button.querySelector(".tip");
+  if (tip) tip.textContent = label;
+}
+
 function setTheme(theme, animate = true) {
   if (state.theme === theme) return;
   state.theme = theme;
   setHash(parseHash()?.room || "");
   refreshLinks();
-  const group = document.querySelector(".theme-toggle");
-  if (group) updateToggle(group, theme, "theme");
+  paintThemeButton();
   const apply = () => {
     if (theme === "omega") document.documentElement.dataset.theme = "omega";
     else delete document.documentElement.dataset.theme;
@@ -163,16 +176,27 @@ function moveElements(before, after, duration) {
   };
 }
 
-function svg(shapes, viewBox = "0 0 24 24") {
+function svgNode([tag, attributes = {}, children]) {
+  const shape = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "xlink:href") {
+      shape.setAttributeNS(XLINK_NS, name, value);
+      shape.setAttribute("href", value);
+    } else {
+      shape.setAttribute(name, value);
+    }
+  }
+  if (children) for (const child of children) shape.append(svgNode(child));
+  return shape;
+}
+
+function svg(shapes, viewBox = "0 0 24 24", attributes = {}) {
   const root = document.createElementNS(SVG_NS, "svg");
   root.setAttribute("viewBox", viewBox);
   root.setAttribute("aria-hidden", "true");
   root.setAttribute("focusable", "false");
-  for (const [tag, attributes] of shapes) {
-    const shape = document.createElementNS(SVG_NS, tag);
-    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
-    root.append(shape);
-  }
+  for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value);
+  for (const entry of shapes) root.append(svgNode(entry));
   return root;
 }
 
@@ -184,28 +208,99 @@ const rect = (x, y, width, height, rx) => ["rect", { x, y, width, height, rx }];
 function headerGlyph(key) {
   const glyph = node("span", "glyph");
   glyph.setAttribute("aria-hidden", "true");
-  const mark = node("span", "glyph-mark");
-  mark.textContent = key === "cdi" ? "CDI" : key === "websm" ? "WebSM" : "1KA";
-  glyph.append(mark);
-  if (key === "panel") glyph.append(node("span", "glyph-sub", "PANEL"));
-  if (key === "websm") glyph.append(node("span", "glyph-sub", state.language === "sl" ? "KNJIGA" : "BOOK"));
+  const mark = node("span", "glyph-mark", key === "cdi" ? "CDI" : key === "websm" ? "WebSM" : "1KA");
+  const sub = node("span", "glyph-sub", ui(`link.${key}.sub`));
+  glyph.append(mark, sub);
   return glyph;
 }
 
-// Original flag-inspired backgrounds for the language buttons, drawn on a 60x44 canvas that stretches to the button
-const FLAGS = {
-  en: [
-    ...[0, 2, 4, 6, 8, 10, 12].map(i => ["rect", { x: 0, y: i * 44 / 13, width: 60, height: 44 / 13, fill: "#E0364C" }]),
-    ["rect", { x: 0, y: 0, width: 27, height: 6 * 44 / 13, fill: "#3F5FD0" }],
-    ...[[5, 5], [11, 5], [17, 5], [23, 5], [8, 10], [14, 10], [20, 10]].map(([cx, cy]) => ["circle", { cx, cy, r: 1, fill: "#FFFFFF", "fill-opacity": 0.55 }])
-  ],
-  sl: [
-    ["rect", { x: 0, y: 0, width: 60, height: 14.7, fill: "#FFFFFF", "fill-opacity": 0.55 }],
-    ["rect", { x: 0, y: 14.7, width: 60, height: 14.7, fill: "#3F5FD0" }],
-    ["rect", { x: 0, y: 29.3, width: 60, height: 14.7, fill: "#E0364C" }]
-  ]
-};
+// US flag geometry, drawn in code: Executive Order 10834 (hoist 1, fly 1.9).
+// Colors: Old Glory Red #BB133E and Old Glory Blue #002147 (US Embassy).
+const US_RED = "#BB133E";
+const US_BLUE = "#002147";
 const FLAG_CODES = { en: "US", sl: "SI" };
+
+function starPoints(cx, cy, outer, inner, points) {
+  const coords = [];
+  for (let i = 0; i < points * 2; i++) {
+    const radius = i % 2 ? inner : outer;
+    const angle = -Math.PI / 2 + (i * Math.PI) / points;
+    coords.push(`${(cx + radius * Math.cos(angle)).toFixed(2)} ${(cy + radius * Math.sin(angle)).toFixed(2)}`);
+  }
+  return `M${coords.join("L")}Z`;
+}
+
+function usFlag() {
+  const hoist = 1000;
+  const fly = 1900;
+  const stripe = hoist / 13;
+  const cantonH = hoist * 7 / 13;
+  const cantonW = 760;
+  const shapes = [];
+  for (let i = 0; i < 13; i++) {
+    shapes.push(["rect", { x: 0, y: (i * stripe).toFixed(3), width: fly, height: (stripe + 0.6).toFixed(3), fill: i % 2 ? "#FFFFFF" : US_RED }]);
+  }
+  shapes.push(["rect", { x: 0, y: 0, width: cantonW, height: cantonH.toFixed(3), fill: US_BLUE }]);
+  const row = cantonH / 10;
+  const col = cantonW / 12;
+  const outer = 30.8;
+  for (let r = 0; r < 9; r++) {
+    const six = r % 2 === 0;
+    const count = six ? 6 : 5;
+    for (let c = 0; c < count; c++) {
+      const x = col * (six ? 1 + c * 2 : 2 + c * 2);
+      const y = row * (r + 1);
+      shapes.push(["path", { d: starPoints(x, y, outer, outer * 0.381966, 5), fill: "#FFFFFF" }]);
+    }
+  }
+  return { viewBox: `0 0 ${fly} ${hoist}`, preserveAspectRatio: "xMinYMid slice", shapes };
+}
+
+// Public domain SVG "Flag of Slovenia" from Wikimedia Commons (File:Flag_of_Slovenia.svg),
+// copied inline with original paths, colors, and proportions unchanged.
+function siFlag() {
+  return {
+    viewBox: "0 0 240 120",
+    attributes: { fill: "#00f" },
+    preserveAspectRatio: "xMidYMid slice",
+    shapes: [
+      ["path", { d: "M0 0h240v120H0Z", fill: "red" }],
+      ["path", { d: "M0 0h240v80H0Z" }],
+      ["path", { d: "M0 0h240v40H0Z", fill: "#fff" }],
+      ["g", { transform: "matrix(.39140688 0 0 .39140688 60 60)" }, [
+        ["path", { d: "M-37.175342-94.368205a92.195445 92.195445 0 0 1 74.350684 0Q43-12 0-1q-43-11-37.175342-93.368205Z" }],
+        ["path", { id: "a", d: "m0-84.5 1.125 2.551443L3.897114-82.25 2.25-80l1.647114 2.25L1.125-78.051443 0-75.5l-1.125-2.551443-2.772114.301443L-2.25-80l-1.647114-2.25 2.772114.301443", fill: "#ff0" }],
+        ["use", { "xlink:href": "#a", x: "-10.5", y: "-14" }],
+        ["use", { "xlink:href": "#a", x: "10.5", y: "-14" }],
+        ["path", { d: "m0-70 9 18 6-8 15 20a10 10 0 0 1-.384761 2.747211A46.400549 46.400549 0 0 1 0-6.090878a46.400549 46.400549 0 0 1-29.615239-31.161911A10 10 0 0 1-30-40l15-20 6 8z", fill: "#fff" }],
+        ["path", { id: "b", d: "M-29.615239-37.252789A10 10 0 0 0-15-31.339746a10 10 0 0 1 10 0 10 10 0 0 0 10 0 10 10 0 0 1 10 0 10 10 0 0 0 14.615239-5.913043L30-37.113249v7.320508a10 10 0 0 0-5 1.339746 10 10 0 0 1-10 0 10 10 0 0 0-10 0 10 10 0 0 1-10 0 10 10 0 0 0-10 0 10 10 0 0 1-10 0 10 10 0 0 0-5-1.339746v-7.320508" }],
+        ["use", { "xlink:href": "#b", y: "5.7735028" }],
+        ["path", { d: "M-40-93.066239a92.195445 92.195445 0 0 1 2.824658-1.301966l2.97064 47.448778A49.301041 49.301041 0 0 0 0-3.036262a49.301041 49.301041 0 0 0 34.204702-43.883164l2.97064-47.448778A92.195445 92.195445 0 0 1 40-93.066239L37.099526-46.73819A52.201533 52.201533 0 0 1 0 0a52.201533 52.201533 0 0 1-37.099526-46.738189Z", fill: "red" }]
+      ]]
+    ]
+  };
+}
+
+// Classic artist's palette: currentColor kidney outline with edge notch and thumb hole, plus four colored paint dots.
+function themeGlyph() {
+  const mark = svg([
+    ["path", {
+      d: "M12 3C17.5 3 21.4 6.1 21.4 10.2C21.4 11.7 20.4 12.2 19 12.6C17.4 13 17.3 14.3 18.6 15.1C19.9 15.9 20.5 17.1 19.8 18.6C18.8 20.4 15.8 21 12.2 21C6.5 21 2.6 17.1 2.6 12C2.6 6.8 6.6 3 12 3Z",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.6",
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round"
+    }],
+    ["circle", { cx: "14.2", cy: "16.5", r: "1.7", fill: "none", stroke: "currentColor", "stroke-width": "1.5" }],
+    ["circle", { cx: "6.7", cy: "13.8", r: "1.45", fill: "#FF6B6B", stroke: "none" }],
+    ["circle", { cx: "7.7", cy: "8.8", r: "1.45", fill: "#FFD166", stroke: "none" }],
+    ["circle", { cx: "12.3", cy: "6.9", r: "1.45", fill: "#2DD4BF", stroke: "none" }],
+    ["circle", { cx: "16.9", cy: "8.9", r: "1.45", fill: "#B794F4", stroke: "none" }]
+  ], "0 0 24 24", { "shape-rendering": "geometricPrecision" });
+  mark.classList.add("theme-glyph");
+  return mark;
+}
 
 const ROOM_ICONS = {
   intro: [path("M5 5h14M5 9h14M5 13h9"), path("M4 19h16")],
@@ -231,16 +326,25 @@ function createHeader() {
   const languages = toggle(ui("language"), [["en", ui("english")], ["sl", ui("slovenian")]], state.language, switchLanguage, "language");
   for (const button of languages.querySelectorAll("button")) {
     const code = button.dataset.focus.slice("language-".length);
-    const flag = svg(FLAGS[code], "0 0 60 44");
-    flag.setAttribute("preserveAspectRatio", "none");
-    flag.classList.add("flag");
+    const art = code === "en" ? usFlag() : siFlag();
+    const flag = svg(art.shapes, art.viewBox, art.attributes);
+    flag.setAttribute("preserveAspectRatio", art.preserveAspectRatio);
+    flag.setAttribute("shape-rendering", "geometricPrecision");
+    flag.classList.add("flag", `flag-${code}`);
+    const face = node("span", "lang-face");
     const sub = node("span", "lang-sub", FLAG_CODES[code]);
     sub.setAttribute("aria-hidden", "true");
-    button.replaceChildren(flag, node("span", "lang-code", button.textContent), sub);
+    face.append(node("span", "lang-code", button.textContent), sub);
+    button.replaceChildren(flag, face);
   }
-  const themes = toggle(ui("theme"), [["omega", ui("omega")], ["midnight", ui("midnight")]], state.theme, value => setTheme(value), "theme");
-  themes.classList.add("theme-toggle");
   languages.classList.add("language-toggle");
+  const themeButton = focusKey(node("button", "theme-toggle"), "theme");
+  themeButton.type = "button";
+  const themeTip = node("span", "tip", "");
+  themeTip.setAttribute("aria-hidden", "true");
+  themeButton.append(themeGlyph(), themeTip);
+  paintThemeButton(themeButton);
+  themeButton.addEventListener("click", () => setTheme(state.theme === "omega" ? "midnight" : "omega"));
   const links = node("div", "header-links");
   for (const key of ["oneka", "panel", "cdi", "websm"]) {
     const label = `${ui(`link.${key}.label`)}${ui("newTab")}`;
@@ -254,7 +358,7 @@ function createHeader() {
     link.append(headerGlyph(key), tip);
     links.append(link);
   }
-  header.append(brand, languages, themes, links);
+  header.append(brand, languages, themeButton, links);
 }
 
 function createHero() {
@@ -354,15 +458,8 @@ function fillSettings(body, specimen) {
     const text = texts[setting.key];
     const row = node("li");
     const name = node("span", "setting-name");
-    if (state.language === "en") {
-      const sub = node("span", "setting-sub", `${ui("inKa")} `);
-      const slovenian = node("span", "", text.nameSl);
-      slovenian.lang = "sl";
-      sub.append(slovenian);
-      name.append(node("span", "setting-main", text.nameEn), sub);
-    } else {
-      name.textContent = text.nameSl;
-    }
+    if (state.language === "en") name.append(node("span", "setting-main", text.nameEn));
+    else name.textContent = text.nameSl;
     row.append(name);
     const { value, mode } = settingValue(specimen, setting, text);
     if (setting.level === "types") {
@@ -385,19 +482,10 @@ function refreshSettings(id) {
   if (body) fillSettings(body, data.specimens.find(item => item.id === id));
 }
 
-function typeCaption(specimen) {
-  if (state.language !== "en") return node("p", "type-caption", specimen.slType);
-  const caption = node("p", "type-caption in-ka", `${ui("inKa")} `);
-  const slovenian = node("span", "", specimen.slType);
-  slovenian.lang = "sl";
-  caption.append(slovenian);
-  return caption;
-}
-
-function manualLink() {
+function manualLink(url = ui("manual.url")) {
   const label = ui("manual.label");
   const link = node("a", "", label);
-  link.href = ui("manual.url");
+  link.href = url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.setAttribute("aria-label", `${label}${ui("newTab")}`);
@@ -409,7 +497,7 @@ function manualLink() {
 function createInfo(specimen) {
   const info = node("aside", "info");
   const base = `spec.${specimen.id}`;
-  info.append(typeCaption(specimen), el("h2", "", `${base}.title`), el("p", "hook", `${base}.hook`));
+  info.append(el("p", "hook", `${base}.hook`));
   info.append(node("p", "section-label", ui("what")), el("p", "", `${base}.what`));
   info.append(node("p", "section-label", ui("when")), el("p", "", `${base}.when`));
   const settingsTitle = locales[state.language].spec[specimen.id].settingsTitle;
@@ -426,7 +514,7 @@ function createInfo(specimen) {
   level.classList.add("level-toggle");
   info.append(level, body);
   fillSettings(body, specimen);
-  info.append(manualLink());
+  info.append(manualLink(specimen.id === "if" ? ui("manual.conditions") : ui("manual.url")));
   return info;
 }
 
@@ -650,10 +738,12 @@ function createQuestion(specimen, card) {
   }
 }
 
-function createCard(specimen, index) {
+function createCard(specimen) {
   const card = node("div", "specimen");
   const top = node("div", "card-top");
-  top.append(node("span", "card-number", String(index + 1).padStart(2, "0")));
+  const title = el("h2", "card-title", `spec.${specimen.id}.title`);
+  title.id = `${specimen.id}-title`;
+  top.append(title);
   const id = specimen.id;
   if (id === "single" || id === "multi") {
     top.append(toggle(ui("layout"), [["vertical", ui("vertical")], ["horizontal", ui("horizontal")]], state.layouts[id], (value, group) => {
@@ -694,23 +784,25 @@ function render() {
   observer?.disconnect();
   if ("IntersectionObserver" in window && !reducedMotion.matches) {
     observer = new IntersectionObserver(entries => {
+      let order = 0;
       for (const entry of entries) {
         if (entry.isIntersecting) {
+          entry.target.style.transitionDelay = `${order++ * 60}ms`;
           entry.target.classList.add("entrance-visible");
           observer.unobserve(entry.target);
         }
       }
-    }, { threshold: 0.08 });
+    }, { threshold: 0 });
   }
-  data.specimens.forEach((specimen, index) => {
+  data.specimens.forEach(specimen => {
     const room = node("section", "room");
     room.id = specimen.id;
     const stage = node("div", "room-stage");
-    stage.append(createCard(specimen, index));
+    stage.append(createCard(specimen));
+    room.setAttribute("aria-labelledby", `${specimen.id}-title`);
     room.append(stage, createInfo(specimen));
     gallery.append(room);
     if (observer && room.getBoundingClientRect().top > innerHeight) {
-      room.style.transitionDelay = `${index * 60}ms`;
       room.classList.add("entrance-ready");
       observer.observe(room);
     }
@@ -719,14 +811,17 @@ function render() {
   observeRooms();
 }
 
-function readHash() {
+function readHash(instant = false) {
   const parsed = parseHash();
   if (!parsed) return;
   const languageChanged = state.language !== parsed.language;
   state.language = parsed.language;
   setTheme(parsed.theme);
   if (languageChanged) render();
-  if (parsed.room) document.getElementById(parsed.room)?.scrollIntoView();
+  if (parsed.room) {
+    setCurrent(parsed.room);
+    document.getElementById(parsed.room)?.scrollIntoView(instant ? { behavior: "instant" } : undefined);
+  }
 }
 
 async function start() {
@@ -746,8 +841,16 @@ async function start() {
     state.language = parsed?.language || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
     setTheme(parsed?.theme || defaultTheme, false);
     render();
-    readHash();
-    window.addEventListener("hashchange", readHash);
+    readHash(true);
+    if (parsed?.room) {
+      const y = scrollY;
+      document.fonts?.ready.then(() => {
+        if (parseHash()?.room === parsed.room && Math.abs(scrollY - y) < 4) {
+          document.getElementById(parsed.room)?.scrollIntoView({ behavior: "instant" });
+        }
+      });
+    }
+    window.addEventListener("hashchange", () => readHash());
     matchMedia("(max-width: 600px)").addEventListener("change", event => {
       state.device = event.matches ? "phone" : "pc";
       refreshGrid();

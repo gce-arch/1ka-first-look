@@ -42,8 +42,8 @@ Card format (Gregor's decision): title, one-line hook, what it is, when to use i
 | When to use | Welcome text; a title before each new topic section [H10]. | Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom [H10]. |
 | Key settings | 1) **Line after label** (EN help) / **Črta za nagovorom** (Privzeto) [S-01 osnovno; H10] · 2) **Question is mandatory** (EN help, H9) / **Vprašanje je obvezno** [S-01 osnovno] · 3) **Hide question for respondents** (my EN; the EN help H2 has "Hide the question for respondents") / **Skrij vprašanje za respondente** [S-01 napredno] | same, SL names as listed |
 
-- Example (EN): "Good morning! A few quick questions about how your day begins. There are no right answers, so just answer as you like."
-- Example (SL): "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Pravilnih odgovorov ni, zato odgovarjajte po svoje." ⚑ (formal "odgovarjajte" vs informal "odgovarjaj": decide the tone of address)
+- Example (EN): "Good morning! A few quick questions about how your day begins. There are no wrong answers, so just answer as you like."
+- Example (SL): "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Napačnih odgovorov ni, zato odgovarjajte po svoje." ⚑ (formal "odgovarjajte" vs informal "odgovarjaj": decide the tone of address)
 - Demo original: Q1 "01. Nagovor" / Q2 "Besedilo nagovora." [R pc_q02_nagovor.png]
 - ⚑ "Vprašanje je obvezno" on an intro text appears in S-01, but what a mandatory label means for the respondent is not documented on the pages I read. Consider dropping it from this card.
 
@@ -95,13 +95,13 @@ Card format (Gregor's decision): title, one-line hook, what it is, when to use i
 - **Behaviour on mobile (verified):** "Table type question … automatically displayed on mobile devices as a set of basic question types … 5 sub-questions … 5 consecutive questions of category type – single answer" [H8].
 - In the live capture, the PC version is a real `<table>` with alternating row shading (#F1F8FD) [R pc_q08_grid_single.png]. The phone version has no `<table>`: each item is a bold heading over its own vertical radio list, separated by a thin rule [R phone_q08_grid_single.png; capture_log.json `grid_html_has_table`].
 - **Long labels and layout (v4):**
-  - PC: the middle column header "Neither agree nor disagree" (SL "Niti se strinjam niti se ne strinjam") wraps onto 2 lines inside its column. Column headers are centred. The PC form is a real table, so no text is cut off and no horizontal scrollbar appears at 1440 px.
+  - PC: the middle column header "Neither agree nor disagree" (SL "Se niti strinjam niti ne strinjam") wraps onto 2 lines inside its column. Column headers are centred. The PC form is a real table, so no text is cut off and no horizontal scrollbar appears at 1440 px.
   - Phone: each statement becomes a bold heading over a vertical list of the three column labels. The long middle label wraps within the 390 px frame, so it is never truncated.
   - Do not shorten or abbreviate the labels to make them fit.
 - ⚑ EN names for Drsenje / Razpiranje / Vodoravno razpiranje are unverified. Possible translations are "Sliding / Expanding / Horizontal expanding". H8 mentions "automatic expanding". Don't show EN labels for these until the EN interface is checked.
 - Example (EN): "How much do you agree with the following statements?" Rows: I slept well last night · I feel rested right now · I'm looking forward to today. Columns: Disagree · Neither agree nor disagree · Agree
 - Changed in v4 (Gregor, 11 Dec 2026). The old rows had a problem each. "Your breakfast" didn't apply to anyone who skipped breakfast, and "mood when you woke up" had no clear reference time. The new statements are single statements, and each has an explicit time reference: last night, right now, today.
-- Example (SL): "V kolikšni meri se strinjate z naslednjimi trditvami?" Vrstice: Sinoči sem dobro spal/-a · Trenutno se počutim spočit/-a · Veselim se današnjega dne. Stolpci: Se ne strinjam · Niti se strinjam niti se ne strinjam · Se strinjam ⚑ (check "V kolikšni meri" vs "V kolikšni meri se strinjate"; the gender forms "spal/-a", "spočit/-a"; the column wording "Niti se strinjam niti se ne strinjam")
+- Example (SL): "V kolikšni meri se strinjate z naslednjimi trditvami?" Vrstice: Sinoči sem dobro spal/-a · Trenutno se počutim spočit/-a · Veselim se današnjega dne. Stolpci: Se ne strinjam · Se niti strinjam niti ne strinjam · Se strinjam ⚑ (check "V kolikšni meri" vs "V kolikšni meri se strinjate"; the gender forms "spal/-a", "spočit/-a"; the column wording "Se niti strinjam niti ne strinjam")
 
 ## 5. Besedilo / Text entry
 
@@ -149,6 +149,17 @@ Card format (Gregor's decision): title, one-line hook, what it is, when to use i
 - Revealed follow-up (EN): "How do you usually take your coffee?" 1 Black · 2 With milk · 3 With sugar · 4 With milk and sugar · 5 Other (please specify), where the last option has a text box ⚑ (Gregor approved the follow-up being a real question. I added options 4 and 5 in v3 because the original three were not mutually exclusive, since milk and sugar can both apply, and were not exhaustive. Alternative: "Black · With milk · With milk and sugar · With sugar, no milk · Other (please specify)")
 - Revealed follow-up (SL): "Kako običajno pijete kavo?" 1 Črno · 2 Z mlekom · 3 S sladkorjem · 4 Z mlekom in sladkorjem · 5 Drugo (dopišite) ⚑
 - The revealed item in the demo is a Nagovor (Q14).
+
+---
+
+## Header link labels
+
+| Button | EN | SL |
+|---|---|---|
+| 1KA | `1KA / SURVEYS` | `1KA / ANKETE` ⚑ |
+| 1KA Panel | `1KA / PANEL` | `1KA / PANEL` |
+| CDI | `CDI / RESEARCH` | `CDI / RAZISKAVE` ⚑ |
+| WebSM | `WebSM / BOOK` | `WebSM / KNJIGA` |
 
 ---
 
