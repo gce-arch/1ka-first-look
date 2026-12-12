@@ -95,13 +95,13 @@ Card format (Gregor's decision): title, one-line hook, what it is, when to use i
 - **Behaviour on mobile (verified):** "Table type question … automatically displayed on mobile devices as a set of basic question types … 5 sub-questions … 5 consecutive questions of category type – single answer" [H8].
 - In the live capture, the PC version is a real `<table>` with alternating row shading (#F1F8FD) [R pc_q08_grid_single.png]. The phone version has no `<table>`: each item is a bold heading over its own vertical radio list, separated by a thin rule [R phone_q08_grid_single.png; capture_log.json `grid_html_has_table`].
 - **Long labels and layout (v4):**
-  - PC: the middle column header "Neither agree nor disagree" (SL "Niti se strinjam niti se ne strinjam") wraps onto 2 lines inside its column. Column headers are centred. The PC form is a real table, so no text is cut off and no horizontal scrollbar appears at 1440 px.
+  - PC: the middle column header "Neither agree nor disagree" (SL "Se niti strinjam niti ne strinjam") wraps onto 2 lines inside its column. Column headers are centred. The PC form is a real table, so no text is cut off and no horizontal scrollbar appears at 1440 px.
   - Phone: each statement becomes a bold heading over a vertical list of the three column labels. The long middle label wraps within the 390 px frame, so it is never truncated.
   - Do not shorten or abbreviate the labels to make them fit.
 - ⚑ EN names for Drsenje / Razpiranje / Vodoravno razpiranje are unverified. Possible translations are "Sliding / Expanding / Horizontal expanding". H8 mentions "automatic expanding". Don't show EN labels for these until the EN interface is checked.
 - Example (EN): "How much do you agree with the following statements?" Rows: I slept well last night · I feel rested right now · I'm looking forward to today. Columns: Disagree · Neither agree nor disagree · Agree
 - Changed in v4 (Gregor, 11 Dec 2026). The old rows had a problem each. "Your breakfast" didn't apply to anyone who skipped breakfast, and "mood when you woke up" had no clear reference time. The new statements are single statements, and each has an explicit time reference: last night, right now, today.
-- Example (SL): "V kolikšni meri se strinjate z naslednjimi trditvami?" Vrstice: Sinoči sem dobro spal/-a · Trenutno se počutim spočit/-a · Veselim se današnjega dne. Stolpci: Se ne strinjam · Niti se strinjam niti se ne strinjam · Se strinjam ⚑ (check "V kolikšni meri" vs "V kolikšni meri se strinjate"; the gender forms "spal/-a", "spočit/-a"; the column wording "Niti se strinjam niti se ne strinjam")
+- Example (SL): "V kolikšni meri se strinjate z naslednjimi trditvami?" Vrstice: Sinoči sem dobro spal/-a · Trenutno se počutim spočit/-a · Veselim se današnjega dne. Stolpci: Se ne strinjam · Se niti strinjam niti ne strinjam · Se strinjam ⚑ (check "V kolikšni meri" vs "V kolikšni meri se strinjate"; the gender forms "spal/-a", "spočit/-a"; the column wording "Se niti strinjam niti ne strinjam")
 
 ## 5. Besedilo / Text entry
 

@@ -108,7 +108,7 @@
       "when": "Ocenjevanje več vidikov na isti lestvici.",
       "stem": "V kolikšni meri se strinjate z naslednjimi trditvami?",
       "rows": ["Sinoči sem dobro spal/-a", "Trenutno se počutim spočit/-a", "Veselim se današnjega dne"],
-      "cols": ["Se ne strinjam", "Niti se strinjam niti se ne strinjam", "Se strinjam"],
+      "cols": ["Se ne strinjam", "Se niti strinjam niti ne strinjam", "Se strinjam"],
       "settings": {
         "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
         "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "Ne" },

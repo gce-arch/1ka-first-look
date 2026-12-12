@@ -340,7 +340,7 @@ function createHeader() {
     const code = button.dataset.focus.slice("language-".length);
     const art = code === "en" ? usFlag() : siFlag();
     const flag = svg(art.shapes, art.viewBox);
-    flag.setAttribute("preserveAspectRatio", "xMinYMin meet");
+    flag.setAttribute("preserveAspectRatio", "xMidYMid slice");
     flag.setAttribute("shape-rendering", "geometricPrecision");
     flag.classList.add("flag", `flag-${code}`);
     const face = node("span", "lang-face");
@@ -796,15 +796,17 @@ function render() {
   observer?.disconnect();
   if ("IntersectionObserver" in window && !reducedMotion.matches) {
     observer = new IntersectionObserver(entries => {
+      let order = 0;
       for (const entry of entries) {
         if (entry.isIntersecting) {
+          entry.target.style.transitionDelay = `${order++ * 60}ms`;
           entry.target.classList.add("entrance-visible");
           observer.unobserve(entry.target);
         }
       }
-    }, { threshold: 0.08 });
+    }, { threshold: 0 });
   }
-  data.specimens.forEach((specimen, index) => {
+  data.specimens.forEach(specimen => {
     const room = node("section", "room");
     room.id = specimen.id;
     const stage = node("div", "room-stage");
@@ -813,7 +815,6 @@ function render() {
     room.append(stage, createInfo(specimen));
     gallery.append(room);
     if (observer && room.getBoundingClientRect().top > innerHeight) {
-      room.style.transitionDelay = `${index * 60}ms`;
       room.classList.add("entrance-ready");
       observer.observe(room);
     }
@@ -822,14 +823,17 @@ function render() {
   observeRooms();
 }
 
-function readHash() {
+function readHash(instant = false) {
   const parsed = parseHash();
   if (!parsed) return;
   const languageChanged = state.language !== parsed.language;
   state.language = parsed.language;
   setTheme(parsed.theme);
   if (languageChanged) render();
-  if (parsed.room) document.getElementById(parsed.room)?.scrollIntoView();
+  if (parsed.room) {
+    setCurrent(parsed.room);
+    document.getElementById(parsed.room)?.scrollIntoView(instant ? { behavior: "instant" } : undefined);
+  }
 }
 
 async function start() {
@@ -849,8 +853,16 @@ async function start() {
     state.language = parsed?.language || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
     setTheme(parsed?.theme || defaultTheme, false);
     render();
-    readHash();
-    window.addEventListener("hashchange", readHash);
+    readHash(true);
+    if (parsed?.room) {
+      const y = scrollY;
+      document.fonts?.ready.then(() => {
+        if (parseHash()?.room === parsed.room && Math.abs(scrollY - y) < 4) {
+          document.getElementById(parsed.room)?.scrollIntoView({ behavior: "instant" });
+        }
+      });
+    }
+    window.addEventListener("hashchange", () => readHash());
     matchMedia("(max-width: 600px)").addEventListener("change", event => {
       state.device = event.matches ? "phone" : "pc";
       refreshGrid();

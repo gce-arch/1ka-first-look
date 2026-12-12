@@ -191,11 +191,19 @@ test("3", "Grid answers carry between PC and Phone, labels fully visible", THEME
     await s.page.locator('input[name="grid-0"][value="1"]').check();
     await s.page.locator('input[name="grid-2"][value="2"]').check();
     const fits = () => s.page.evaluate(() => ({ h: document.documentElement.scrollWidth <= innerWidth, cut: [...document.querySelectorAll("#grid th span, #grid label span, #grid legend")].filter(item => item.scrollWidth > item.clientWidth + 1).length }));
+    const checkWording = async where => {
+      if (lang !== "sl") return;
+      const text = await s.page.locator("#grid").innerText();
+      check(text.includes("Se niti strinjam niti ne strinjam"), `${where} missing new SL scale wording`);
+      check(!text.includes("Niti se strinjam niti se ne strinjam"), `${where} still has old SL scale wording`);
+    };
     eq(await fits(), { h: true, cut: 0 }, `${lang} PC fit`);
+    await checkWording("PC");
     await s.page.locator("#grid .pill-group button").nth(1).click();
     await s.page.waitForTimeout(600);
     eq([await checked(s.page, "grid-0"), await checked(s.page, "grid-2")], [1, 2], `${lang} phone answers`);
     eq(await fits(), { h: true, cut: 0 }, `${lang} phone fit`);
+    await checkWording("Phone");
     await s.page.locator("#grid .pill-group button").first().click();
     await s.page.waitForTimeout(600);
     eq([await checked(s.page, "grid-0"), await checked(s.page, "grid-2")], [1, 2], `${lang} back to PC answers`);
@@ -408,7 +416,7 @@ test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign reques
   }
   await noReload(s.page);
   await s.page.locator(".header-link").nth(2).hover();
-  await s.page.waitForTimeout(350);
+  await s.page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".header-link:nth-child(3) .tip")).opacity) >= 0.99, null, { timeout: 1500 });
   check(Number(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity)) >= 0.99, "tooltip on hover");
   await s.page.mouse.move(5, 300);
   await s.page.goto(`${BASE}/${hashFor("en", theme)}`);
@@ -416,7 +424,7 @@ test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign reques
   await s.page.waitForSelector(".specimen");
   for (let i = 0; i < 12 && !(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)"))); i++) await s.page.keyboard.press("Tab");
   check(await s.page.evaluate(() => document.activeElement.matches(".header-link:nth-child(3)")), "Tab did not reach the links");
-  await s.page.waitForTimeout(800);
+  await s.page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".header-link:nth-child(3) .tip")).opacity) >= 0.99, null, { timeout: 1500 });
   check(Number(await s.page.$eval(".header-link:nth-child(3) .tip", tip => getComputedStyle(tip).opacity)) >= 0.99, "tooltip on keyboard focus");
   const foreign = s.requests.filter(request => /^https?:/.test(request.url) && new URL(request.url).host !== new URL(BASE).host);
   eq(foreign, [], "foreign requests");
@@ -510,14 +518,14 @@ test("O1", "Switch and deep links; Omega is the default", ["-"], async () => {
   await mark(s.page);
   await s.page.locator('#single input[value="2"]').check();
   await s.page.locator(".theme-toggle").click();
-  await s.page.waitForTimeout(500);
+  await s.page.waitForFunction(() => !document.documentElement.dataset.theme, null, { timeout: 2000 });
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme ?? "midnight"), "midnight", "after click");
   eq(await checked(s.page, "single"), 2, "answer kept");
   await noReload(s.page);
   await setLang(s.page, "sl");
   eq(await s.page.evaluate(() => location.hash), "#sl/midnight", "hash after language switch in Midnight");
   await s.page.locator(".theme-toggle").click();
-  await s.page.waitForTimeout(500);
+  await s.page.waitForFunction(() => document.documentElement.dataset.theme === "omega", null, { timeout: 2000 });
   eq(await s.page.evaluate(() => [document.documentElement.dataset.theme, location.hash]), ["omega", "#sl"], "back to Omega");
   await s.close();
   for (const [hash, theme, lang, room] of [["#sl/midnight", "midnight", "sl", ""], ["#sl/omega", "omega", "sl", ""], ["#en/grid/omega", "omega", "en", "grid"], ["#sl/grid", "omega", "sl", "grid"], ["#en/grid/midnight", "midnight", "en", "grid"], ["#sl", "omega", "sl", ""]]) {
@@ -629,10 +637,11 @@ test("O7", "Midnight parity: specimen cards match the previous Midnight version 
       const topRow = element.matches(".card-top, .card-top > .pill-group");
       const height = element.matches(".card-top, .specimen") || (narrow && element.querySelector(".other-input")) ? "*" : Math.round(rect.height);
       const values = props.map(prop => topRow && prop === "margin" ? "*" : style[prop]);
-      // The intro stem now says there are no wrong answers. Treat the previous wording as the same slot.
+      // The intro stem and the Slovenian neutral scale option changed wording; treat the previous wording as the same slot.
       const text = element.children.length ? "" : element.textContent
         .replace("There are no right answers,", "There are no wrong answers,")
-        .replace("Pravilnih odgovorov ni,", "Napačnih odgovorov ni,");
+        .replace("Pravilnih odgovorov ni,", "Napačnih odgovorov ni,")
+        .replace("Niti se strinjam niti se ne strinjam", "Se niti strinjam niti ne strinjam");
       return [element.tagName, element.className, text, Math.round(rect.width), height, ...values].join("|");
     });
   };
@@ -789,17 +798,49 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
     const flag = button.querySelector("svg.flag");
     const rects = [...flag.querySelectorAll("rect")].map(rect => rect.getAttribute("fill"));
     const paths = [...flag.querySelectorAll("path")].map(path => path.getAttribute("fill"));
-    return { name: button.querySelector(".lang-code").textContent, sub: button.querySelector(".lang-sub").textContent, subHidden: button.querySelector(".lang-sub").getAttribute("aria-hidden"), flag: flag.getAttribute("shape-rendering"), fills: rects, stars: paths.filter(fill => fill === "#FFFFFF").length, gold: paths.filter(fill => fill === "#FFE600").length, below: button.querySelector(".lang-sub").getBoundingClientRect().top >= button.querySelector(".lang-code").getBoundingClientRect().bottom - 1, text: button.textContent, kids: [...button.children].map(child => child.className.baseVal || child.className) };
+    const btnBox = button.getBoundingClientRect();
+    const flagBox = flag.getBoundingClientRect();
+    const faceBox = button.querySelector(".lang-face").getBoundingClientRect();
+    const glass = getComputedStyle(button, "::before");
+    const canton = flag.querySelector('rect[fill="#002147"]')?.getBoundingClientRect() || null;
+    const stripes = [...flag.querySelectorAll('rect[fill="#BB133E"]')].map(rect => rect.getBoundingClientRect());
+    const coat = [...flag.querySelectorAll("path")].map(path => path.getBoundingClientRect());
+    return {
+      name: button.querySelector(".lang-code").textContent,
+      sub: button.querySelector(".lang-sub").textContent,
+      subHidden: button.querySelector(".lang-sub").getAttribute("aria-hidden"),
+      flag: flag.getAttribute("shape-rendering"),
+      fills: rects,
+      stars: paths.filter(fill => fill === "#FFFFFF").length,
+      gold: paths.filter(fill => fill === "#FFE600").length,
+      below: button.querySelector(".lang-sub").getBoundingClientRect().top >= button.querySelector(".lang-code").getBoundingClientRect().bottom - 1,
+      text: button.textContent,
+      kids: [...button.children].map(child => child.className.baseVal || child.className),
+      btnBox: { left: btnBox.left, right: btnBox.right, top: btnBox.top, bottom: btnBox.bottom, width: btnBox.width, height: btnBox.height },
+      flagBox: { width: flagBox.width, height: flagBox.height },
+      faceLeft: faceBox.left,
+      glass: { blur: glass.backdropFilter, shadow: glass.boxShadow, bg: glass.backgroundImage },
+      canton: canton ? { left: canton.left, top: canton.top, width: canton.width } : null,
+      stripesRight: stripes.map(rect => rect.right),
+      coat: coat.length ? { left: Math.min(...coat.map(r => r.left)), right: Math.max(...coat.map(r => r.right)), top: Math.min(...coat.map(r => r.top)), bottom: Math.max(...coat.map(r => r.bottom)) } : null
+    };
   }));
   eq(info.map(item => [item.name, item.sub, item.subHidden, item.below]), [["EN", "US", "true", true], ["SL", "SI", "true", true]], "button structure");
   eq(info.map(item => item.kids), [["flag flag-en", "lang-face"], ["flag flag-sl", "lang-face"]], "identical structure");
   eq(info.map(item => item.flag), ["geometricPrecision", "geometricPrecision"], "crisp vectors");
+  for (const item of info) {
+    check(Math.abs(item.flagBox.width - item.btnBox.width) <= 1 && Math.abs(item.flagBox.height - item.btnBox.height) <= 1, `flag fits button ${JSON.stringify(item)}`);
+    check(item.glass.blur === "none" && item.glass.shadow !== "none" && item.glass.bg.includes("linear-gradient"), `language glass without blur ${JSON.stringify(item.glass)}`);
+  }
   eq(info[0].fills.filter(fill => fill === "#BB133E").length, 7, "seven red stripes");
   eq(info[0].fills.filter(fill => fill === "#FFFFFF").length, 6, "six white stripes");
   eq(info[0].fills.at(-1), "#002147", "blue canton over the stripes");
   eq(info[0].stars, 50, "fifty stars");
+  check(info[0].canton && info[0].canton.width < info[0].btnBox.width * 0.5 && info[0].canton.left >= info[0].btnBox.left - 1 && info[0].canton.top >= info[0].btnBox.top - 1, `EN canton visible ${JSON.stringify(info[0].canton)}`);
+  check(info[0].stripesRight.every(right => right >= info[0].btnBox.right - 1), `EN stripes full width ${JSON.stringify(info[0].stripesRight)}`);
   eq(info[1].fills, ["#FFFFFF", "#005CE6", "#FF0000"], "SL bands");
   eq(info[1].gold, 3, "three gold stars");
+  check(info[1].coat && info[1].coat.left >= info[1].btnBox.left + 4 && info[1].coat.top >= info[1].btnBox.top + 2 && info[1].coat.bottom <= info[1].btnBox.bottom - 2 && info[1].coat.right <= info[1].faceLeft + 1, `SL coat of arms uncropped and clear of plate ${JSON.stringify(info[1].coat)} vs ${info[1].faceLeft}`);
   const platesAt = () => s.page.evaluate(() => {
     const plates = [...document.querySelectorAll(".language-toggle button")].map(button => {
       const box = button.getBoundingClientRect();
@@ -1181,7 +1222,7 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
     const dots = state.shapes.filter(shape => shape.tag === "circle" && shape.fill === "currentColor" && Number(shape.r) <= 1.3);
     check(outline.length === 1 && dots.length === 3 && state.w >= 44 && state.h >= 44 && state.scroll, `${w} palette ${JSON.stringify(state.shapes)} ${state.w}x${state.h}`);
     await s.page.locator(".theme-toggle").click();
-    await s.page.waitForTimeout(400);
+    await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, other, { timeout: 2000 });
     state = await read();
     eq([state.theme, state.hash, state.label, state.pressed], [other, hashForTheme("en", other), names.en[other], other === "omega" ? "true" : "false"], `${w} after one click`);
     const ring = await s.page.evaluate(() => {
@@ -1193,7 +1234,7 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
     });
     check(ring, `${w} focus ring`);
     await s.page.locator(".theme-toggle").click();
-    await s.page.waitForTimeout(400);
+    await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, theme, { timeout: 2000 });
     state = await read();
     eq([state.theme, state.hash], [theme, hashForTheme("en", theme)], `${w} click back`);
     await s.close();
@@ -1201,44 +1242,143 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
   const s = await open({ hash: hashFor("sl", theme), w: 1280, h: 800 });
   eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), names.sl[theme], "SL current");
   await s.page.locator(".theme-toggle").click();
-  await s.page.waitForTimeout(400);
+  await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, other, { timeout: 2000 });
   eq(await s.page.evaluate(() => [document.documentElement.dataset.theme ?? "midnight", location.hash, document.querySelector(".theme-toggle").getAttribute("aria-label")]), [other, hashForTheme("sl", other), names.sl[other]], "SL toggle");
   await s.close();
 });
 
 test("N19", "Question card stays full strength; dimmed chrome still clears contrast", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800 });
-  const reading = await s.page.evaluate(() => {
+  const knobs = await s.page.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
-    const specimen = document.querySelector("#intro .specimen");
-    const legend = specimen.querySelector("legend, .question-title, .intro-copy");
-    const hook = document.querySelector("#intro .hook");
-    const title = specimen.querySelector(".card-title");
-    const before = getComputedStyle(document.querySelector(".header-link"), "::before");
-    const dim = value => Math.abs(Number(value) - Number(root.getPropertyValue("--chrome-dim"))) < 0.02;
     return {
       dim: root.getPropertyValue("--chrome-dim").trim(),
       darken: root.getPropertyValue("--chrome-darken").trim(),
-      specimenOpacity: getComputedStyle(specimen).opacity,
-      specimenFilter: getComputedStyle(specimen).filter,
-      legendOpacity: getComputedStyle(legend).opacity,
-      titleOpacity: getComputedStyle(title).opacity,
-      hookDim: dim(getComputedStyle(hook).opacity),
-      hookBright: getComputedStyle(hook).filter.includes("brightness"),
-      glassDim: dim(before.opacity)
+      dimTarget: Number(root.getPropertyValue("--chrome-dim")),
+      darkTarget: Number(root.getPropertyValue("--chrome-darken"))
     };
   });
-  eq([reading.dim, reading.darken], [".88", ".95"], `${theme} knobs`);
-  eq([reading.specimenOpacity, reading.legendOpacity, reading.titleOpacity], ["1", "1", "1"], `${theme} question card full opacity`);
-  check(reading.specimenFilter === "none", `${theme} question card filter ${reading.specimenFilter}`);
-  check(reading.hookDim && reading.hookBright && reading.glassDim, `${theme} chrome dim ${JSON.stringify(reading)}`);
+  eq([knobs.dim, knobs.darken], [".88", ".95"], `${theme} knobs`);
+
+  const readBatch = async selectors => s.page.evaluate(list => list.map(sel => {
+    const element = document.querySelector(sel);
+    let opacity = 1, brightness = 1;
+    for (let node = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      opacity *= Number(style.opacity);
+      for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
+    }
+    return [sel, { opacity, brightness }];
+  }), selectors);
+
+  const reveal = async roomId => {
+    await s.page.evaluate(id => document.getElementById(id).scrollIntoView({ behavior: "instant", block: "center" }), roomId);
+    await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
+  };
+
+  // Top-of-page chrome and #intro
+  const chromeTop = await readBatch([
+    "header", ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
+    "#hero h1", ".hero-subline", ".scroll-cue", "#index", "#index a",
+    "#intro .card-title", "#intro .hook", "#intro .info", "#intro .info .pill-group", "#intro .manual a"
+  ]);
+  const questionTop = await readBatch(["#intro .specimen", "#intro .intro-copy"]);
+
+  // Verify on-screen pixel difference on header and #intro .info before scrolling away
+  await s.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await s.page.waitForTimeout(150);
+  const beforeHeader = (await s.page.locator("header").screenshot()).toString("base64");
+  const beforeInfo = (await s.page.locator("#intro .info").screenshot()).toString("base64");
+  const unDim = await s.page.addStyleTag({ content: ":root{--chrome-dim:1!important;--chrome-darken:1!important}" });
+  await s.page.waitForTimeout(80);
+  const afterHeader = (await s.page.locator("header").screenshot()).toString("base64");
+  const afterInfo = (await s.page.locator("#intro .info").screenshot()).toString("base64");
+  await unDim.evaluate(node => node.remove());
+  const pixelDiff = await s.page.evaluate(async pairs => {
+    const decode = async b64 => {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const cv = new OffscreenCanvas(bmp.width, bmp.height);
+      const cx = cv.getContext("2d");
+      cx.drawImage(bmp, 0, 0);
+      return cx.getImageData(0, 0, bmp.width, bmp.height).data;
+    };
+    const out = {};
+    for (const [name, aB64, bB64] of pairs) {
+      const [a, b] = [await decode(aB64), await decode(bB64)];
+      let max = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+        if (d > max) max = d;
+      }
+      out[name] = max;
+    }
+    return out;
+  }, [["header", beforeHeader, afterHeader], ["info", beforeInfo, afterInfo]]);
+  check(pixelDiff.header >= 10 && pixelDiff.info >= 10, `${theme} visible pixel diff ${JSON.stringify(pixelDiff)}`);
+
+  await reveal("single");
+  const chromeSingle = await readBatch(["#single .card-title", "#single .card-top .pill-group"]);
+  const questionSingle = await readBatch(["#single legend", "#single .option-label", '#single input[type="radio"]']);
+  await reveal("grid");
+  const questionGrid = await readBatch(["#grid .grid-table"]);
+  await reveal("text");
+  const questionText = await readBatch(["#text textarea"]);
+  await s.page.evaluate(() => document.getElementById("footer").scrollIntoView({ behavior: "instant" }));
+  const chromeFooter = await readBatch(["footer", "footer p", "footer a"]);
+
+  for (const [sel, val] of [...chromeTop, ...chromeSingle, ...chromeFooter]) {
+    check(Math.abs(val.opacity - knobs.dimTarget) <= 0.02 && Math.abs(val.brightness - knobs.darkTarget) <= 0.02, `${theme} chrome ${sel}: ${JSON.stringify(val)}`);
+  }
+  for (const [sel, val] of [...questionTop, ...questionSingle, ...questionGrid, ...questionText]) {
+    check(Math.abs(val.opacity - 1) <= 0.001 && Math.abs(val.brightness - 1) <= 0.001, `${theme} question ${sel}: ${JSON.stringify(val)}`);
+  }
+
+  // Verify hover and keyboard focus restore full strength
+  const interactive = [
+    ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
+    "#single .card-top .pill-group button", "#intro .info .pill-group button",
+    "#intro .manual a", "footer a", "#index a"
+  ];
+  for (const sel of interactive) {
+    await s.page.mouse.move(2, 400);
+    await s.page.evaluate(() => document.activeElement?.blur?.());
+    const loc = s.page.locator(sel).first();
+    await loc.scrollIntoViewIfNeeded();
+    const roomId = await loc.evaluate(el => el.closest(".room")?.id || "");
+    if (roomId) await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
+    await loc.hover();
+    const hovered = await s.page.evaluate(selector => {
+      let opacity = 1, brightness = 1;
+      for (let node = document.querySelector(selector); node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        opacity *= Number(style.opacity);
+        for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
+      }
+      return { opacity, brightness };
+    }, sel);
+    check(hovered.opacity >= 0.99 && Math.abs(hovered.brightness - 1) <= 0.01, `${theme} hover ${sel}: ${JSON.stringify(hovered)}`);
+
+    await s.page.mouse.move(2, 400);
+    const focused = await s.page.evaluate(selector => {
+      const element = document.querySelector(selector);
+      element.blur();
+      element.focus({ focusVisible: true });
+      let opacity = 1, brightness = 1;
+      for (let node = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        opacity *= Number(style.opacity);
+        for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
+      }
+      element.blur();
+      return { opacity, brightness };
+    }, sel);
+    check(focused.opacity >= 0.99 && Math.abs(focused.brightness - 1) <= 0.01, `${theme} focus ${sel}: ${JSON.stringify(focused)}`);
+  }
+
   const result = await contrastAudit(s.page, TEXT_SELECTORS);
   console.log(`      N19 ${theme}: lowest ${result.ratio.toFixed(2)}:1 (needs ${result.need}) on ${result.what}`);
-  check(result.count > 0 && result.ratio + 0.02 >= result.need, `dimmed contrast ${result.ratio.toFixed(2)} needs ${result.need} on ${result.what}`);
-  const link = s.page.locator("#intro .manual a");
-  await link.hover();
-  const restored = await link.evaluate(element => getComputedStyle(element).opacity);
-  check(Number(restored) >= 0.99, `${theme} manual hover opacity ${restored}`);
+  check(result.count > 0 && result.ratio >= result.need, `dimmed contrast ${result.ratio.toFixed(2)} needs ${result.need} on ${result.what}`);
   await s.close();
 });
 
