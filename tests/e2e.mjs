@@ -551,14 +551,31 @@ test("O1", "Switch and deep links; Omega is the default", ["-"], async () => {
 test("O2", "Glass anatomy", ["omega"], async () => {
   const s = await open({ hash: "#en/single/omega" });
   const r = await s.page.evaluate(() => {
+    const parseAlpha = bg => {
+      const srgb = bg.match(/color\(srgb\s+[\d.]+\s+[\d.]+\s+[\d.]+(?:\s*\/\s*([\d.]+))?\)/i);
+      if (srgb) return srgb[1] === undefined ? 1 : Number(srgb[1]);
+      const nums = bg.match(/[\d.]+/g)?.map(Number) || [];
+      return nums.length > 3 ? nums[3] : 1;
+    };
     const pane = selector => {
       const element = document.querySelector(selector);
       const style = getComputedStyle(element);
-      return { blur: parseFloat((style.backdropFilter.match(/blur\(([\d.]+)px/) || [])[1]), before: getComputedStyle(element, "::before").content !== "none", after: getComputedStyle(element, "::after").content !== "none", glow: style.boxShadow.includes("inset") };
+      return {
+        blur: parseFloat((style.backdropFilter.match(/blur\(([\d.]+)px/) || [])[1]),
+        before: getComputedStyle(element, "::before").content !== "none",
+        after: getComputedStyle(element, "::after").content !== "none",
+        glow: style.boxShadow.includes("inset"),
+        boxShadow: style.boxShadow,
+        borderWidth: style.borderTopWidth,
+        borderRadius: style.borderTopLeftRadius,
+        backgroundImage: style.backgroundImage,
+        fillAlpha: parseAlpha(style.backgroundColor)
+      };
     };
     return { header: pane("header"), specimen: pane(".room[data-current] .specimen"), info: pane(".room[data-current] .info"), layers: [".o-void", ".o-nebula", ".o-aurora", "canvas.o-stars", ".o-vig"].map(selector => !!document.querySelector(`.o-bg ${selector}`)) };
   });
-  for (const key of ["header", "specimen", "info"]) check(r[key].blur >= 20 && r[key].blur <= 28 && r[key].before && r[key].after && r[key].glow, `${key}: ${JSON.stringify(r[key])}`);
+  for (const key of ["header", "specimen"]) check(r[key].blur >= 20 && r[key].blur <= 28 && r[key].before && r[key].after && r[key].glow, `${key}: ${JSON.stringify(r[key])}`);
+  check(r.info.blur >= 4 && r.info.blur <= 6 && !r.info.before && !r.info.after && r.info.boxShadow === "none" && r.info.borderWidth === "1px" && r.info.borderRadius === r.specimen.borderRadius && r.info.backgroundImage === "none" && r.info.fillAlpha > 0 && r.info.fillAlpha <= 0.05, `info: ${JSON.stringify(r.info)}`);
   eq(r.layers, [true, true, true, true, true], "backdrop layers");
   await s.close();
 });
@@ -1348,7 +1365,10 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
 
   const reveal = async roomId => {
     await s.page.evaluate(id => document.getElementById(id).scrollIntoView({ behavior: "instant", block: "center" }), roomId);
-    await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
+    await s.page.waitForFunction(id => {
+      const el = document.getElementById(id);
+      return getComputedStyle(el).opacity === "1" && el.hasAttribute("data-current");
+    }, roomId, { timeout: 2000 });
   };
 
   // Top-of-page chrome, #intro info panel, and #intro specimen
@@ -1413,13 +1433,32 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
     const max = Math.max(...nums), min = Math.min(...nums), l = (max + min) / 2;
     const sat = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
     const shadowLayers = getComputedStyle(document.querySelector("#single .specimen")).boxShadow.split(/,(?![^(]*\))/).length;
-    return { specW: spec.width, infoW: info.width, stemSizes, hookSize, sat, shadowLayers };
+    const infoStyle = getComputedStyle(document.querySelector("#single .info"));
+    const bgAlphaMatch = infoStyle.backgroundColor.match(/color\(srgb\s+[\d.]+\s+[\d.]+\s+[\d.]+(?:\s*\/\s*([\d.]+))?\)/i);
+    const infoAlpha = bgAlphaMatch ? (bgAlphaMatch[1] === undefined ? 1 : Number(bgAlphaMatch[1])) : ((infoStyle.backgroundColor.match(/[\d.]+/g) || [])[3] ?? 1);
+    return {
+      specW: spec.width,
+      infoW: info.width,
+      stemSizes,
+      hookSize,
+      sat,
+      shadowLayers,
+      infoFrame: {
+        boxShadow: infoStyle.boxShadow,
+        borderWidth: infoStyle.borderTopWidth,
+        alpha: Number(infoAlpha),
+        blur: parseFloat((infoStyle.backdropFilter.match(/blur\(([\d.]+)px/) || [])[1])
+      }
+    };
   });
   check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
   check(hierarchy.stemSizes.every(size => Math.abs(size - 24.2) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
   check(hierarchy.hookSize >= 30 && hierarchy.hookSize <= 35, `${theme} hook size ${hierarchy.hookSize}`);
   check(hierarchy.sat >= 0.55 && hierarchy.sat <= 0.82, `${theme} soft cyan section-label saturation ${hierarchy.sat}`);
   check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
+  if (theme === "omega") {
+    check(hierarchy.infoFrame.boxShadow === "none" && hierarchy.infoFrame.borderWidth === "1px" && hierarchy.infoFrame.alpha <= 0.05 && hierarchy.infoFrame.blur >= 4 && hierarchy.infoFrame.blur <= 6, `omega quiet info frame ${JSON.stringify(hierarchy.infoFrame)}`);
+  }
 
   await s.page.evaluate(() => document.getElementById("footer").scrollIntoView({ behavior: "instant" }));
   const chromeFooter = await readBatch(["footer", "footer p", "footer a"]);
@@ -1428,10 +1467,31 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
     check(Math.abs(val.opacity - knobs.dimTarget) <= 0.02 && Math.abs(val.brightness - knobs.darkTarget) <= 0.02, `${theme} chrome ${sel}: ${JSON.stringify(val)}`);
   }
   for (const [sel, val] of [...infoTop, ...infoSingle]) {
-    check(Math.abs(val.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(val.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info ${sel}: ${JSON.stringify(val)}`);
+    if (theme === "omega" && sel.endsWith(" .info")) {
+      check(Math.abs(val.opacity - 1) <= 0.001 && Math.abs(val.brightness - 1) <= 0.001, `${theme} info frame ${sel}: ${JSON.stringify(val)}`);
+    } else {
+      check(Math.abs(val.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(val.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info ${sel}: ${JSON.stringify(val)}`);
+    }
   }
   for (const [sel, val] of [...questionTop, ...questionSingle, ...questionGrid, ...questionText]) {
     check(Math.abs(val.opacity - 1) <= 0.001 && Math.abs(val.brightness - 1) <= 0.001, `${theme} question ${sel}: ${JSON.stringify(val)}`);
+  }
+
+  if (theme === "omega") {
+    const readFrame = () => s.page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector("#intro .info"));
+      return { boxShadow: cs.boxShadow, borderColor: cs.borderColor, backgroundColor: cs.backgroundColor, transform: cs.transform, opacity: cs.opacity, filter: cs.filter };
+    });
+    await s.page.evaluate(() => document.getElementById("intro").scrollIntoView({ behavior: "instant", block: "center" }));
+    await s.page.mouse.move(2, 400);
+    const frameRest = await readFrame();
+    await s.page.locator("#intro .info").hover();
+    eq(await readFrame(), frameRest, "omega info frame must not lift on panel hover");
+    await s.page.locator("#intro .manual a").hover();
+    eq(await readFrame(), frameRest, "omega info frame must not lift on manual link hover");
+    await s.page.evaluate(() => document.querySelector("#intro .info .pill-group button").focus({ focusVisible: true }));
+    eq(await readFrame(), frameRest, "omega info frame must not lift on child focus");
+    await s.page.evaluate(() => document.activeElement?.blur?.());
   }
 
   // Verify hover and keyboard focus restore full strength while keeping info siblings dimmed
@@ -1488,6 +1548,11 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   const desktopContrast = await contrastAudit(s.page, TEXT_SELECTORS);
   console.log(`      N19 ${theme} 1280: lowest ${desktopContrast.ratio.toFixed(2)}:1 (needs ${desktopContrast.need}) on ${desktopContrast.what}`);
   check(desktopContrast.count > 0 && desktopContrast.ratio >= desktopContrast.need, `1280 contrast ${desktopContrast.ratio.toFixed(2)} needs ${desktopContrast.need} on ${desktopContrast.what}`);
+  if (theme === "omega") {
+    const infoDesktopContrast = await contrastAudit(s.page, ".info .hook,.info .section-label,.info p,.info .setting-main,.info .setting-value,.info .setting-tag,.info .setting-desc,.info .manual a,.info .pill-group button");
+    console.log(`      N19 ${theme} 1280 info: lowest ${infoDesktopContrast.ratio.toFixed(2)}:1 on ${infoDesktopContrast.what}`);
+    check(infoDesktopContrast.count > 0 && infoDesktopContrast.ratio >= 4.5, `1280 info contrast ${infoDesktopContrast.ratio.toFixed(2)} < 4.5 on ${infoDesktopContrast.what}`);
+  }
 
   await s.page.setViewportSize({ width: 390, height: 844 });
   await reveal("single");
@@ -1515,7 +1580,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
       const x = Math.max(box.left, 0), y = Math.max(box.top, 0);
       const w = Math.min(box.right, innerWidth) - x, h = Math.min(box.bottom, innerHeight) - y;
       if (w < 4 || h < 4) continue;
-      out.push({ rect: { x, y, w, h }, color: style.color, fade, need: large ? 3 : 4.5, what: `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 20)}"` });
+      out.push({ rect: { x, y, w, h }, color: style.color, fade, need: large ? 3 : 4.5, isInfo: true, what: `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 20)}"` });
     }
     return out;
   });
@@ -1527,10 +1592,11 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   mobileSingle.forEach((item, index) => {
     const parsed = parseColor(item.color);
     const alpha = parsed.alpha * item.fade;
+    const need = theme === "omega" ? 4.5 : item.need;
     for (const bg of mobileSamples[index]) {
       const rgb = parsed.rgb.map((v, i) => v * alpha + bg[i] * (1 - alpha));
       const val = ratio(rgb, bg);
-      if (val - item.need < mobileWorst.margin) mobileWorst = { margin: val - item.need, ratio: val, need: item.need, what: `${item.what} fg ${rgb.map(Math.round)} bg ${bg}` };
+      if (val - need < mobileWorst.margin) mobileWorst = { margin: val - need, ratio: val, need, what: `${item.what} fg ${rgb.map(Math.round)} bg ${bg}` };
     }
   });
   console.log(`      N19 ${theme} 390: lowest ${mobileWorst.ratio.toFixed(2)}:1 (needs ${mobileWorst.need}) on ${mobileWorst.what}`);
@@ -1860,6 +1926,197 @@ test("V10", "Zero English leaked in SL mode across all interactive states", THEM
   const slFlat = new Map(flat(sl));
   const leaked = flat(en).filter(([key, value]) => typeof value === "string" && value.length > 3 && !/^https?:|^\[/.test(value) && !key.endsWith(".url") && slFlat.get(key) !== value && showsText(combined, value)).map(([key, value]) => `${key}=${value}`);
   eq(leaked, [], `${theme} English strings in SL`);
+  await s.close();
+});
+
+// ---------- Mark VI ----------
+test("VI1", "Active room tracks bottom (#if) and top (#intro) cleanly", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800, reduced: true });
+  await s.page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await s.page.waitForTimeout(250);
+  eq(await s.page.evaluate(() => [document.querySelector("#index a[aria-current]")?.dataset.room || null, document.querySelector(".room[data-current]")?.id || null]), ["if", "if"], `${theme} bottom active room`);
+  await s.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await s.page.waitForTimeout(250);
+  eq(await s.page.evaluate(() => [document.querySelector("#index a[aria-current]")?.dataset.room || null, document.querySelector(".room[data-current]")?.id || null]), ["intro", "intro"], `${theme} top active room`);
+  await s.close();
+});
+
+test("VI2", "Deep-linked rooms load immediately visible without entrance fade", THEMES, async theme => {
+  for (const [lang, room] of [["en", "grid"], ["sl", "if"]]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "no-preference" });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/${hashFor(lang, theme, room)}`);
+    await page.waitForSelector("#gallery .specimen");
+    const r = await page.evaluate(id => {
+      const el = document.getElementById(id);
+      return {
+        opacity: getComputedStyle(el).opacity,
+        ready: el.classList.contains("entrance-ready"),
+        top: Math.round(el.getBoundingClientRect().top)
+      };
+    }, room);
+    eq([r.opacity, r.ready], ["1", false], `${theme} #${lang}/${room} immediate visibility`);
+    check(Math.abs(r.top) < 60, `${theme} #${lang}/${room} scroll top ${r.top}`);
+    await context.close();
+  }
+});
+
+test("VI3", "Hashchange with theme + room switch preserves answers and avoids scroll race", ["-"], async () => {
+  const s = await open({ hash: "#sl/midnight", w: 1280, h: 800 });
+  await s.page.locator('#single input[value="2"]').check();
+  await s.page.evaluate(() => { location.hash = "#en/grid/omega"; });
+  await s.page.waitForFunction(() => Math.abs(document.getElementById("grid").getBoundingClientRect().top) < 60, null, { timeout: 2500 });
+  const r = await s.page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme || "midnight",
+    lang: document.documentElement.lang,
+    gridTop: Math.round(document.getElementById("grid").getBoundingClientRect().top),
+    single: [...document.querySelectorAll('input[name="single"]')].findIndex(i => i.checked)
+  }));
+  eq([r.theme, r.lang, r.single], ["omega", "en", 2], "hashchange theme, lang, and answer");
+  check(Math.abs(r.gridTop) < 60, `hashchange #en/grid/omega top ${r.gridTop}`);
+  await s.page.locator(".theme-toggle").click();
+  await s.page.locator(".theme-toggle").click();
+  await s.page.waitForTimeout(450);
+  const rapid = await s.page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme || "midnight",
+    pressed: document.querySelector(".theme-toggle").getAttribute("aria-pressed"),
+    omegaActive: Boolean(window.omega?.active),
+    hash: location.hash
+  }));
+  check((rapid.theme === "omega") === (rapid.pressed === "true") && (rapid.theme === "omega") === rapid.omegaActive && rapid.hash === "#en/grid", `rapid double theme toggle ${JSON.stringify(rapid)}`);
+  await s.close();
+});
+
+test("VI4", "Tooltips on header links, theme toggle, and #index rail are never occluded at 390/320", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme), w: 390, h: 844, reduced: true });
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      await s.page.setViewportSize({ width: w, height: h });
+      await s.page.waitForTimeout(40);
+      const count = await s.page.locator(".header-link, .theme-toggle, #index a").count();
+      for (let i = 0; i < count; i++) {
+        const el = s.page.locator(".header-link, .theme-toggle, #index a").nth(i);
+        await el.scrollIntoViewIfNeeded();
+        await el.hover();
+        await s.page.waitForTimeout(30);
+        const hit = await el.evaluate(node => {
+          const tip = node.querySelector(".tip");
+          const r = tip.getBoundingClientRect();
+          const cx = Math.min(Math.max((r.left + r.right) / 2, 1), innerWidth - 1);
+          const cy = Math.min(Math.max((r.top + r.bottom) / 2, 1), innerHeight - 1);
+          tip.style.pointerEvents = "auto";
+          const topEl = document.elementFromPoint(cx, cy);
+          tip.style.pointerEvents = "";
+          return { op: Number(getComputedStyle(tip).opacity), ok: topEl === tip, hit: topEl ? `${topEl.tagName}.${topEl.className}` : "null", label: node.className || node.dataset.room };
+        });
+        check(hit.op >= 0.99 && hit.ok, `${theme} ${lang} ${w} tip occluded: ${JSON.stringify(hit)}`);
+      }
+      await s.page.mouse.move(0, 0);
+    }
+    await s.close();
+  }
+});
+
+test("VI5", "PC grid table on 390/320 wraps cleanly without mid-word breaks or page overflow", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme), w: 390, h: 844, reduced: true });
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      await s.page.setViewportSize({ width: w, height: h });
+      await s.page.waitForTimeout(40);
+      await s.page.locator("#grid .card-top .pill-group button").first().click();
+      await s.page.waitForTimeout(50);
+      const res = await s.page.evaluate(() => {
+        const breaks = [];
+        for (const el of document.querySelectorAll("#grid .grid-table th")) {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            for (const m of node.textContent.matchAll(/[^\s/-]+/gu)) {
+              if (m[0].length < 2) continue;
+              const range = document.createRange();
+              range.setStart(node, m.index);
+              range.setEnd(node, m.index + m[0].length);
+              const tops = [...new Set([...range.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5).map(r => Math.round(r.top)))];
+              if (tops.length > 1) breaks.push(m[0]);
+            }
+          }
+        }
+        return { scroll: document.documentElement.scrollWidth <= innerWidth, breaks };
+      });
+      check(res.scroll, `${theme} ${lang} ${w} page horizontal overflow`);
+      eq(res.breaks, [], `${theme} ${lang} ${w} grid PC mid-word breaks`);
+    }
+    await s.close();
+  }
+});
+
+test("VI6", "Hovering a footer link does not double-dim links in other paragraphs", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800, reduced: true });
+  await s.page.locator("footer p:first-child a").first().scrollIntoViewIfNeeded();
+  await s.page.locator("footer p:first-child a").first().hover();
+  const dims = await s.page.evaluate(() => {
+    const eff = el => {
+      let op = 1, br = 1;
+      for (let n = el; n; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        op *= Number(cs.opacity);
+        for (const m of cs.filter.matchAll(/brightness\(([\d.]+)\)/g)) br *= Number(m[1]);
+      }
+      return { op, br };
+    };
+    return {
+      hovered: eff(document.querySelector("footer p:first-child a")),
+      sameP: eff(document.querySelectorAll("footer p:first-child a")[1]),
+      otherP: eff(document.querySelector("footer p:nth-child(2) a"))
+    };
+  });
+  check(dims.hovered.op >= 0.99 && Math.abs(dims.hovered.br - 1) <= 0.01, `${theme} hovered link ${JSON.stringify(dims.hovered)}`);
+  check(Math.abs(dims.sameP.op - 0.88) <= 0.02 && Math.abs(dims.sameP.br - 0.95) <= 0.02, `${theme} same-p sibling ${JSON.stringify(dims.sameP)}`);
+  check(Math.abs(dims.otherP.op - 0.88) <= 0.02 && Math.abs(dims.otherP.br - 0.95) <= 0.02, `${theme} other-p link ${JSON.stringify(dims.otherP)}`);
+  await s.close();
+});
+
+test("VI7", "Omega live reduced-motion stops starfield and pointerleave clears sheen", ["omega"], async () => {
+  const s = await open({ hash: "#en/omega", w: 1280, h: 800 });
+  check(await s.page.evaluate(() => window.omega?.running === true), "omega running before reduce");
+  await s.page.emulateMedia({ reducedMotion: "reduce" });
+  await s.page.waitForTimeout(250);
+  check(await s.page.evaluate(() => window.omega?.running === false), "omega stopped after live reduce");
+  await s.close();
+
+  const s2 = await open({ hash: "#en/omega", w: 1280, h: 800 });
+  await s2.page.locator("#intro .specimen").hover();
+  await s2.page.waitForTimeout(60);
+  check(await s2.page.evaluate(() => Boolean(document.querySelector("#intro .specimen").style.getPropertyValue("--mx"))), "sheen --mx set on hover");
+  await s2.page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent("pointerleave")));
+  await s2.page.waitForTimeout(50);
+  eq(await s2.page.evaluate(() => document.querySelector("#intro .specimen").style.getPropertyValue("--mx")), "", "sheen --mx cleared on pointerleave");
+  await s2.close();
+});
+
+test("VI8", "Omega mobile language toggle sliding thumb aligns with 2px padding", ["omega"], async () => {
+  const s = await open({ hash: "#en/omega", w: 390, h: 844, reduced: true });
+  const r = await s.page.evaluate(() => {
+    const before = getComputedStyle(document.querySelector(".language-toggle"), "::before");
+    return { top: before.top, left: before.left, width: parseFloat(before.width) };
+  });
+  eq([r.top, r.left], ["2px", "2px"], "mobile language thumb offset");
+  check(Math.abs(r.width - 64) <= 0.5, `mobile language thumb width ${r.width}`);
+  await s.close();
+});
+
+test("VI9", "Document title exists and number input sets aria-invalid when out of range", THEMES, async theme => {
+  const html = readFileSync(join(ROOT, "index.html"), "utf8");
+  check(html.includes("<title>1KA First Look</title>"), "index.html missing <title>");
+  const s = await open({ hash: hashFor("en", theme, "number"), reduced: true });
+  const input = s.page.locator("#number-answer");
+  eq(await input.getAttribute("aria-invalid"), null, `${theme} initial aria-invalid`);
+  await input.fill("1800");
+  eq(await input.getAttribute("aria-invalid"), "true", `${theme} invalid aria-invalid`);
+  await setLang(s.page, "sl");
+  eq(await input.getAttribute("aria-invalid"), "true", `${theme} invalid persists across lang`);
+  await s.page.locator("#number-answer").fill("1990");
+  eq(await s.page.locator("#number-answer").getAttribute("aria-invalid"), null, `${theme} cleared aria-invalid`);
   await s.close();
 });
 
