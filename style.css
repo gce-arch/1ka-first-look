@@ -7,7 +7,7 @@
 @font-face{font-family:"Source Sans 3";src:url("assets/fonts/source-sans-3-latin-ext-700-normal.woff2") format("woff2");font-style:normal;font-weight:700;unicode-range:U+0100-024F,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Source Sans 3";src:url("assets/fonts/source-sans-3-latin-700-normal.woff2") format("woff2");font-style:normal;font-weight:700}
 
-:root{--chrome-dim:.88;--chrome-darken:.95;--stage:#0B1220;--stage-2:#121B2E;--ink-hi:#FFFFFF;--ink:#C9D2E0;--glow:#1E88E5;--glow-soft:#8FC3F5;--paper:#FFFFFF;--paper-ink:#0E1726;--paper-muted:#5B6475;--zebra:#F1F8FD;--blue-text:#1360A4;--stage-border:rgb(201 210 224 / 35%);--paper-border:rgb(91 100 117 / 45%);--ease:cubic-bezier(.2,.8,.2,1);font-family:"Source Sans 3",system-ui,sans-serif;color:var(--ink);background:var(--stage);font-size:16px;line-height:1.5}
+:root{--chrome-dim:.88;--chrome-darken:.95;--info-dim:.75;--info-darken:.88;--stage:#0B1220;--stage-2:#121B2E;--ink-hi:#FFFFFF;--ink:#C9D2E0;--glow:#1E88E5;--glow-soft:#8FC3F5;--paper:#FFFFFF;--paper-ink:#0E1726;--paper-muted:#5B6475;--zebra:#F1F8FD;--blue-text:#1360A4;--stage-border:rgb(201 210 224 / 35%);--paper-border:rgb(91 100 117 / 45%);--ease:cubic-bezier(.2,.8,.2,1);font-family:"Source Sans 3",system-ui,sans-serif;color:var(--ink);background:var(--stage);font-size:16px;line-height:1.5}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;min-width:0}
@@ -67,19 +67,19 @@ h1{max-width:950px;color:var(--ink-hi);font:300 clamp(32px,4vw,56px)/1.1 Fraunce
 #index a:hover,#index a:focus-visible{color:var(--glow-soft);background:var(--stage-2)}
 #index a[aria-current="true"]{background:var(--glow);color:var(--paper)}
 #index .tip{right:52px;top:50%;transform:translateY(-50%);white-space:nowrap}
-.room{max-width:1440px;margin:0 auto;padding:96px clamp(24px,8vw,128px);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:center;gap:clamp(48px,7vw,112px);scroll-margin-top:24px}
+.room{max-width:1440px;margin:0 auto;padding:96px clamp(24px,8vw,128px);display:grid;grid-template-columns:minmax(0,8.2fr) minmax(0,5fr);align-items:center;gap:clamp(40px,4.5vw,72px);scroll-margin-top:24px}
 #gallery .room:first-child{padding-top:24px}
 .room-stage{min-width:0;position:relative;display:flex;justify-content:center}
 .room-stage::before{content:"";position:absolute;inset:-90px -40px;background:radial-gradient(60% 50% at 50% 35%,rgba(30,136,229,.18),transparent);pointer-events:none}
-.specimen{position:relative;width:100%;max-width:640px;min-width:0;background:var(--paper);color:var(--paper-ink);border-radius:20px;padding:clamp(24px,4vw,48px);box-shadow:0 30px 80px rgb(11 18 32 / 75%);opacity:1;filter:none}
+.specimen{position:relative;width:100%;max-width:704px;min-width:0;background:var(--paper);color:var(--paper-ink);border-radius:20px;padding:clamp(24px,4vw,48px);box-shadow:0 0 0 1px rgb(143 195 245 / 38%),0 0 40px rgb(30 136 229 / 26%),0 36px 96px rgb(4 9 18 / 86%);opacity:1;filter:none}
 .specimen .pill-group{border-color:var(--paper-border);color:var(--paper-ink)}
 .specimen .pill-group button{font-size:14px;padding:0 12px}
 .card-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
 .card-title{margin:0;min-width:0;flex:1 1 auto;color:var(--blue-text);font:700 16px/1.25 "Source Sans 3",system-ui,sans-serif}
 .card-top .pill-group{flex:none;margin-left:auto}
 fieldset{border:0;padding:0;margin:0;min-width:0}
-legend,.question-title{display:block;width:100%;padding:0;margin:0 0 18px;font-size:20px;line-height:1.3;font-weight:600}
-.intro-copy{font-size:20px;line-height:1.5}
+legend,.question-title{display:block;width:100%;padding:0;margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600}
+.intro-copy{font-size:22px;line-height:1.5}
 .intro-line{border:0;border-top:1px solid var(--paper-border);margin:32px 0 0}
 .note{color:var(--paper-muted);margin:-8px 0 16px}
 .options{display:flex;flex-direction:column;gap:4px}
@@ -122,16 +122,16 @@ textarea{display:block;width:100%;resize:vertical;line-height:1.5}
 .grid-radio{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;cursor:pointer}
 .phone-frame{max-width:390px;margin:auto;border:8px solid var(--stage-2);border-radius:28px;padding:24px 16px;background:var(--paper)}
 .phone-item + .phone-item{border-top:1px solid var(--paper-border);padding-top:20px;margin-top:20px}
-.phone-item legend{font-size:17px}
+.phone-item legend{font-size:19px}
 .phone-item .option-label span{max-width:16ch}
 .if-badge{display:inline-block;background:var(--zebra);color:var(--blue-text);border-radius:6px;padding:5px 8px;font:600 13px/1.3 ui-monospace,monospace;margin-bottom:18px}
 .reveal-content{position:relative;border-top:1px solid var(--paper-border);margin-top:28px;padding-top:28px}
 .reveal-content::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0,rgba(30,136,229,.18),transparent 70%);opacity:0;animation:reveal-glow 450ms var(--ease)}
 @keyframes reveal-glow{0%,100%{opacity:0}50%{opacity:1}}
 .info{min-width:0}
-.hook{font:300 clamp(25px,2.6vw,39px)/1.2 Fraunces,Georgia,serif;letter-spacing:-.02em;color:var(--ink-hi);margin-bottom:40px}
+.hook{font:300 clamp(19px,1.95vw,29px)/1.2 Fraunces,Georgia,serif;letter-spacing:-.02em;color:var(--ink-hi);margin-bottom:28px}
 .brand,h1,.hook{font-variation-settings:"opsz" 72}
-.section-label{color:var(--glow-soft);margin:28px 0 8px}
+.section-label{color:#A9BBD0;margin:24px 0 6px}
 .info p:not(.hook):not(.section-label){margin-bottom:0}
 .settings{margin:0;padding:0;list-style:none;border-top:1px solid var(--stage-border)}
 .settings li{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--stage-border);padding:14px 0;min-height:54px}
@@ -140,7 +140,7 @@ textarea{display:block;width:100%;resize:vertical;line-height:1.5}
 .setting-main{display:block}
 .setting-end{display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 8px;max-width:50%}
 .setting-value{border:1px solid var(--stage-border);border-radius:999px;color:var(--ink-hi);font-size:13px;padding:4px 10px;text-align:center;overflow-wrap:anywhere}
-.setting-tag{border-radius:6px;background:rgb(143 195 245 / 14%);color:var(--glow-soft);font-size:12px;font-weight:600;letter-spacing:.04em;padding:2px 8px}
+.setting-tag{border-radius:6px;background:rgb(143 195 245 / 10%);color:#B2CBE4;font-size:12px;font-weight:600;letter-spacing:.04em;padding:2px 8px}
 .setting-desc{flex:1 1 100%;color:var(--ink);font-size:14px}
 .settings li.type-row{flex-wrap:wrap;gap:4px 16px;align-items:flex-start}
 .manual{margin:20px 0 0;font-size:14px}
@@ -157,9 +157,10 @@ footer a{padding:12px 8px;margin:0 -8px}
 @media(max-width:600px){.language-toggle{border-radius:9px}.language-toggle button{width:64px;height:44px;padding:0}}
 @media(min-width:601px){#hero{padding-top:28px;padding-bottom:12px}}
 @media(min-width:1600px){body{font-size:18px}}
-/* Chrome sits 12% quieter and 5% darker than the question card. Both knobs live here.
+/* Chrome sits 12% quieter and 5% darker, and the info panel sits further back via --info-dim / --info-darken.
    The specimen and all question content stay at full strength; hover and keyboard focus restore dimmed controls. */
-header,#index,.info,footer,#hero h1,.hero-subline,.scroll-cue,.card-title,.card-top .pill-group,.room-stage::before{opacity:var(--chrome-dim);filter:brightness(var(--chrome-darken))}
+header,#index,footer,#hero h1,.hero-subline,.scroll-cue,.card-title,.card-top .pill-group,.room-stage::before{opacity:var(--chrome-dim);filter:brightness(var(--chrome-darken))}
+.info{opacity:var(--info-dim);filter:brightness(var(--info-darken))}
 .scroll-cue:hover,.scroll-cue:focus-visible,.card-top .pill-group:hover,.card-top .pill-group:has(:focus-visible){opacity:1;filter:none}
 header:has(.brand:hover,.brand:focus-visible,.language-toggle button:hover,.language-toggle button:focus-visible,.theme-toggle:hover,.theme-toggle:focus-visible,.header-link:hover,.header-link:focus-visible),
 #index:has(a:hover,a:focus-visible),
@@ -169,7 +170,7 @@ header:has(.brand:hover,.brand:focus-visible,.language-toggle button:hover,.lang
 .header-links:has(a:hover,a:focus-visible)>a:not(:hover):not(:focus-visible),
 .language-toggle:has(button:hover,button:focus-visible)>button:not(:hover):not(:focus-visible),
 #index:has(a:hover,a:focus-visible)>a:not(:hover):not(:focus-visible),
-.info:has(.pill-group:hover,.pill-group button:focus-visible,.manual a:hover,.manual a:focus-visible)>:not(:hover):not(:has(:focus-visible)),
 footer:has(a:hover,a:focus-visible)>:not(:hover):not(:has(:focus-visible)),
 footer:has(a:hover,a:focus-visible) a:not(:hover):not(:focus-visible){opacity:var(--chrome-dim);filter:brightness(var(--chrome-darken))}
+.info:has(.pill-group:hover,.pill-group button:focus-visible,.manual a:hover,.manual a:focus-visible)>:not(:hover):not(:has(:focus-visible)){opacity:var(--info-dim);filter:brightness(var(--info-darken))}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0ms!important}.entrance-ready{opacity:1;transform:none}}

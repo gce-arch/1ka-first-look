@@ -617,7 +617,7 @@ test("O6", "Backdrop-filter forced off stays readable; Tab reaches every icon", 
   await s.close();
 });
 
-test("O7", "Midnight parity: specimen cards match the previous Midnight version except the element title", ["midnight"], async () => {
+test("O7", "Midnight parity: specimen cards match the previous Midnight version except the element title and visual-hierarchy upgrades", ["midnight"], async () => {
   if (!BASELINE) throw Object.assign(new Error("BASELINE_URL not set"), { notRun: true });
   const diffs = [];
   const signature = id => {
@@ -635,14 +635,23 @@ test("O7", "Midnight parity: specimen cards match the previous Midnight version 
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
       const topRow = element.matches(".card-top, .card-top > .pill-group");
-      const height = element.matches(".card-top, .specimen") || (narrow && element.querySelector(".other-input")) ? "*" : Math.round(rect.height);
-      const values = props.map(prop => topRow && prop === "margin" ? "*" : style[prop]);
+      const stem = element.matches("legend, .question-title, .intro-copy");
+      const wrapsHeight = element.matches(".card-top, .specimen, legend, .question-title, .intro-copy, fieldset, .note, .options, .option-row, .option-label, .grid-view, .grid-table, thead, tbody, tr, th, td, .phone-frame, .phone-item") || (element.tagName === "DIV" && !!element.querySelector(":scope > .grid-view")) || (!narrow && element.matches(".grid-table span, .option-label span")) || (narrow && element.querySelector(".other-input"));
+      // Desktop cards widened ~10%, stems enlarged ~10%, and cards gained an accent shadow/glow; compare all untouched properties and mobile widths strictly.
+      const width = !narrow ? "*" : Math.round(rect.width);
+      const height = wrapsHeight ? "*" : Math.round(rect.height);
+      const values = props.map(prop => {
+        if (topRow && prop === "margin") return "*";
+        if (element === card && prop === "boxShadow") return "*";
+        if (stem && (prop === "fontSize" || prop === "lineHeight" || (element.matches(".intro-copy") && prop === "margin"))) return "*";
+        return style[prop];
+      });
       // The intro stem and the Slovenian neutral scale option changed wording; treat the previous wording as the same slot.
       const text = element.children.length ? "" : element.textContent
         .replace("There are no right answers,", "There are no wrong answers,")
         .replace("Pravilnih odgovorov ni,", "Napačnih odgovorov ni,")
         .replace("Niti se strinjam niti se ne strinjam", "Se niti strinjam niti ne strinjam");
-      return [element.tagName, element.className, text, Math.round(rect.width), height, ...values].join("|");
+      return [element.tagName, element.className, text, width, height, ...values].join("|");
     });
   };
   for (const lang of ["en", "sl"]) for (const [w, h] of [[1440, 900], [390, 844]]) {
@@ -1259,18 +1268,22 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
   await s.close();
 });
 
-test("N19", "Question card stays full strength; dimmed chrome still clears contrast", THEMES, async theme => {
+test("N19", "Question card lifts forward; info and chrome sit back and clear contrast", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800 });
   const knobs = await s.page.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
     return {
       dim: root.getPropertyValue("--chrome-dim").trim(),
       darken: root.getPropertyValue("--chrome-darken").trim(),
+      infoDim: root.getPropertyValue("--info-dim").trim(),
+      infoDarken: root.getPropertyValue("--info-darken").trim(),
       dimTarget: Number(root.getPropertyValue("--chrome-dim")),
-      darkTarget: Number(root.getPropertyValue("--chrome-darken"))
+      darkTarget: Number(root.getPropertyValue("--chrome-darken")),
+      infoDimTarget: Number(root.getPropertyValue("--info-dim")),
+      infoDarkTarget: Number(root.getPropertyValue("--info-darken"))
     };
   });
-  eq([knobs.dim, knobs.darken], [".88", ".95"], `${theme} knobs`);
+  eq([knobs.dim, knobs.darken, knobs.infoDim, knobs.infoDarken], [".88", ".95", ".75", ".88"], `${theme} knobs`);
 
   const readBatch = async selectors => s.page.evaluate(list => list.map(sel => {
     const element = document.querySelector(sel);
@@ -1288,12 +1301,12 @@ test("N19", "Question card stays full strength; dimmed chrome still clears contr
     await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
   };
 
-  // Top-of-page chrome and #intro
+  // Top-of-page chrome, #intro info panel, and #intro specimen
   const chromeTop = await readBatch([
     "header", ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
-    "#hero h1", ".hero-subline", ".scroll-cue", "#index", "#index a",
-    "#intro .card-title", "#intro .hook", "#intro .info", "#intro .info .pill-group", "#intro .manual a"
+    "#hero h1", ".hero-subline", ".scroll-cue", "#index", "#index a", "#intro .card-title"
   ]);
+  const infoTop = await readBatch(["#intro .info", "#intro .hook", "#intro .section-label", "#intro .info .pill-group", "#intro .manual a"]);
   const questionTop = await readBatch(["#intro .specimen", "#intro .intro-copy"]);
 
   // Verify on-screen pixel difference on header and #intro .info before scrolling away
@@ -1301,7 +1314,7 @@ test("N19", "Question card stays full strength; dimmed chrome still clears contr
   await s.page.waitForTimeout(150);
   const beforeHeader = (await s.page.locator("header").screenshot()).toString("base64");
   const beforeInfo = (await s.page.locator("#intro .info").screenshot()).toString("base64");
-  const unDim = await s.page.addStyleTag({ content: ":root{--chrome-dim:1!important;--chrome-darken:1!important}" });
+  const unDim = await s.page.addStyleTag({ content: ":root{--chrome-dim:1!important;--chrome-darken:1!important;--info-dim:1!important;--info-darken:1!important}" });
   await s.page.waitForTimeout(80);
   const afterHeader = (await s.page.locator("header").screenshot()).toString("base64");
   const afterInfo = (await s.page.locator("#intro .info").screenshot()).toString("base64");
@@ -1327,26 +1340,51 @@ test("N19", "Question card stays full strength; dimmed chrome still clears contr
     }
     return out;
   }, [["header", beforeHeader, afterHeader], ["info", beforeInfo, afterInfo]]);
-  check(pixelDiff.header >= 10 && pixelDiff.info >= 10, `${theme} visible pixel diff ${JSON.stringify(pixelDiff)}`);
+  check(pixelDiff.header >= 10 && pixelDiff.info >= 20, `${theme} visible pixel diff ${JSON.stringify(pixelDiff)}`);
 
   await reveal("single");
   const chromeSingle = await readBatch(["#single .card-title", "#single .card-top .pill-group"]);
+  const infoSingle = await readBatch(["#single .info", "#single .hook", "#single .section-label", "#single .settings"]);
   const questionSingle = await readBatch(["#single legend", "#single .option-label", '#single input[type="radio"]']);
   await reveal("grid");
   const questionGrid = await readBatch(["#grid .grid-table"]);
   await reveal("text");
   const questionText = await readBatch(["#text textarea"]);
+  await reveal("single");
+
+  const hierarchy = await s.page.evaluate(() => {
+    const spec = document.querySelector("#single .specimen").getBoundingClientRect();
+    const info = document.querySelector("#single .info").getBoundingClientRect();
+    const stemSizes = ["#single legend", "#intro .intro-copy", "#grid .question-title", "#text .question-title"]
+      .map(sel => parseFloat(getComputedStyle(document.querySelector(sel)).fontSize));
+    const hookSize = parseFloat(getComputedStyle(document.querySelector("#single .hook")).fontSize);
+    const labelColor = getComputedStyle(document.querySelector("#single .section-label")).color;
+    const nums = labelColor.match(/[\d.]+/g).slice(0, 3).map(v => Number(v) / 255);
+    const max = Math.max(...nums), min = Math.min(...nums), l = (max + min) / 2;
+    const sat = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+    const shadowLayers = getComputedStyle(document.querySelector("#single .specimen")).boxShadow.split(/,(?![^(]*\))/).length;
+    return { specW: spec.width, infoW: info.width, stemSizes, hookSize, sat, shadowLayers };
+  });
+  check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
+  check(hierarchy.stemSizes.every(size => Math.abs(size - 22) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
+  check(hierarchy.hookSize >= 22 && hierarchy.hookSize <= 27, `${theme} shrunk hook size ${hierarchy.hookSize}`);
+  check(hierarchy.sat < 0.55, `${theme} muted section-label saturation ${hierarchy.sat}`);
+  check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
+
   await s.page.evaluate(() => document.getElementById("footer").scrollIntoView({ behavior: "instant" }));
   const chromeFooter = await readBatch(["footer", "footer p", "footer a"]);
 
   for (const [sel, val] of [...chromeTop, ...chromeSingle, ...chromeFooter]) {
     check(Math.abs(val.opacity - knobs.dimTarget) <= 0.02 && Math.abs(val.brightness - knobs.darkTarget) <= 0.02, `${theme} chrome ${sel}: ${JSON.stringify(val)}`);
   }
+  for (const [sel, val] of [...infoTop, ...infoSingle]) {
+    check(Math.abs(val.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(val.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info ${sel}: ${JSON.stringify(val)}`);
+  }
   for (const [sel, val] of [...questionTop, ...questionSingle, ...questionGrid, ...questionText]) {
     check(Math.abs(val.opacity - 1) <= 0.001 && Math.abs(val.brightness - 1) <= 0.001, `${theme} question ${sel}: ${JSON.stringify(val)}`);
   }
 
-  // Verify hover and keyboard focus restore full strength
+  // Verify hover and keyboard focus restore full strength while keeping info siblings dimmed
   const interactive = [
     ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
     "#single .card-top .pill-group button", "#intro .info .pill-group button",
@@ -1361,15 +1399,24 @@ test("N19", "Question card stays full strength; dimmed chrome still clears contr
     if (roomId) await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
     await loc.hover();
     const hovered = await s.page.evaluate(selector => {
-      let opacity = 1, brightness = 1;
-      for (let node = document.querySelector(selector); node; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        opacity *= Number(style.opacity);
-        for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
-      }
-      return { opacity, brightness };
+      const read = el => {
+        let opacity = 1, brightness = 1;
+        for (let node = el; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          opacity *= Number(style.opacity);
+          for (const match of style.filter.matchAll(/brightness\(([\d.]+)\)/g)) brightness *= Number(match[1]);
+        }
+        return { opacity, brightness };
+      };
+      return {
+        target: read(document.querySelector(selector)),
+        siblingHook: selector === "#intro .manual a" ? read(document.querySelector("#intro .hook")) : null
+      };
     }, sel);
-    check(hovered.opacity >= 0.99 && Math.abs(hovered.brightness - 1) <= 0.01, `${theme} hover ${sel}: ${JSON.stringify(hovered)}`);
+    check(hovered.target.opacity >= 0.99 && Math.abs(hovered.target.brightness - 1) <= 0.01, `${theme} hover ${sel}: ${JSON.stringify(hovered.target)}`);
+    if (hovered.siblingHook) {
+      check(Math.abs(hovered.siblingHook.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(hovered.siblingHook.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info sibling stayed dimmed: ${JSON.stringify(hovered.siblingHook)}`);
+    }
 
     await s.page.mouse.move(2, 400);
     const focused = await s.page.evaluate(selector => {
@@ -1388,9 +1435,15 @@ test("N19", "Question card stays full strength; dimmed chrome still clears contr
     check(focused.opacity >= 0.99 && Math.abs(focused.brightness - 1) <= 0.01, `${theme} focus ${sel}: ${JSON.stringify(focused)}`);
   }
 
-  const result = await contrastAudit(s.page, TEXT_SELECTORS);
-  console.log(`      N19 ${theme}: lowest ${result.ratio.toFixed(2)}:1 (needs ${result.need}) on ${result.what}`);
-  check(result.count > 0 && result.ratio >= result.need, `dimmed contrast ${result.ratio.toFixed(2)} needs ${result.need} on ${result.what}`);
+  const desktopContrast = await contrastAudit(s.page, TEXT_SELECTORS);
+  console.log(`      N19 ${theme} 1280: lowest ${desktopContrast.ratio.toFixed(2)}:1 (needs ${desktopContrast.need}) on ${desktopContrast.what}`);
+  check(desktopContrast.count > 0 && desktopContrast.ratio >= desktopContrast.need, `1280 contrast ${desktopContrast.ratio.toFixed(2)} needs ${desktopContrast.need} on ${desktopContrast.what}`);
+
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await s.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  const mobileContrast = await contrastAudit(s.page, TEXT_SELECTORS);
+  console.log(`      N19 ${theme} 390: lowest ${mobileContrast.ratio.toFixed(2)}:1 (needs ${mobileContrast.need}) on ${mobileContrast.what}`);
+  check(mobileContrast.count > 0 && mobileContrast.ratio >= mobileContrast.need, `390 contrast ${mobileContrast.ratio.toFixed(2)} needs ${mobileContrast.need} on ${mobileContrast.what}`);
   await s.close();
 });
 
