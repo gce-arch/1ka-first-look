@@ -1306,7 +1306,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
       infoDarkTarget: Number(root.getPropertyValue("--info-darken"))
     };
   });
-  eq([knobs.dim, knobs.darken, knobs.infoDim, knobs.infoDarken], [".88", ".95", ".75", ".88"], `${theme} knobs`);
+  eq([knobs.dim, knobs.darken, knobs.infoDim, knobs.infoDarken], [".88", ".95", ".87", ".94"], `${theme} knobs`);
 
   const readBatch = async selectors => s.page.evaluate(list => list.map(sel => {
     const element = document.querySelector(sel);
@@ -1363,7 +1363,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
     }
     return out;
   }, [["header", beforeHeader, afterHeader], ["info", beforeInfo, afterInfo]]);
-  check(pixelDiff.header >= 10 && pixelDiff.info >= 20, `${theme} visible pixel diff ${JSON.stringify(pixelDiff)}`);
+  check(pixelDiff.header >= 10 && pixelDiff.info >= 15, `${theme} visible pixel diff ${JSON.stringify(pixelDiff)}`);
 
   await reveal("single");
   const chromeSingle = await readBatch(["#single .card-title", "#single .card-top .pill-group"]);
@@ -1390,8 +1390,8 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   });
   check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
   check(hierarchy.stemSizes.every(size => Math.abs(size - 22) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
-  check(hierarchy.hookSize >= 22 && hierarchy.hookSize <= 27, `${theme} shrunk hook size ${hierarchy.hookSize}`);
-  check(hierarchy.sat < 0.55, `${theme} muted section-label saturation ${hierarchy.sat}`);
+  check(hierarchy.hookSize >= 27 && hierarchy.hookSize <= 31, `${theme} 12%-smaller hook size ${hierarchy.hookSize}`);
+  check(hierarchy.sat >= 0.55 && hierarchy.sat <= 0.82, `${theme} soft cyan section-label saturation ${hierarchy.sat}`);
   check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
 
   await s.page.evaluate(() => document.getElementById("footer").scrollIntoView({ behavior: "instant" }));
@@ -1463,10 +1463,51 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   check(desktopContrast.count > 0 && desktopContrast.ratio >= desktopContrast.need, `1280 contrast ${desktopContrast.ratio.toFixed(2)} needs ${desktopContrast.need} on ${desktopContrast.what}`);
 
   await s.page.setViewportSize({ width: 390, height: 844 });
-  await s.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  const mobileContrast = await contrastAudit(s.page, TEXT_SELECTORS);
-  console.log(`      N19 ${theme} 390: lowest ${mobileContrast.ratio.toFixed(2)}:1 (needs ${mobileContrast.need}) on ${mobileContrast.what}`);
-  check(mobileContrast.count > 0 && mobileContrast.ratio >= mobileContrast.need, `390 contrast ${mobileContrast.ratio.toFixed(2)} needs ${mobileContrast.need} on ${mobileContrast.what}`);
+  await reveal("single");
+  await s.page.evaluate(() => document.querySelector("#single .info").scrollIntoView({ behavior: "instant", block: "center" }));
+  await s.page.waitForTimeout(150);
+  const mobileSingle = await s.page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll("#single .hook,#single .section-label,#single .info p,#single .setting-main,#single .setting-value,#single .setting-tag,#single .manual a,#single .info .pill-group button")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 4 || rect.height < 4 || rect.bottom < 0 || rect.top > innerHeight) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || style.opacity === "0") continue;
+      const node = [...el.childNodes].find(c => c.nodeType === 3 && c.textContent.trim());
+      if (!node) continue;
+      const size = parseFloat(style.fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+      let fade = 1;
+      for (let p = el; p; p = p.parentElement) {
+        const v = Number(getComputedStyle(p).opacity);
+        if (v > 0 && v < 1) fade *= v;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = [...range.getClientRects()].find(line => line.width > 2 && line.height > 2) || rect;
+      const x = Math.max(box.left, 0), y = Math.max(box.top, 0);
+      const w = Math.min(box.right, innerWidth) - x, h = Math.min(box.bottom, innerHeight) - y;
+      if (w < 4 || h < 4) continue;
+      out.push({ rect: { x, y, w, h }, color: style.color, fade, need: large ? 3 : 4.5, what: `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 20)}"` });
+    }
+    return out;
+  });
+  const hideStyle = await s.page.addStyleTag({ content: "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important}" });
+  await s.page.waitForTimeout(80);
+  const mobileSamples = await samplePixels(s.page, mobileSingle.map(item => item.rect));
+  await hideStyle.evaluate(node => node.remove());
+  let mobileWorst = { margin: Infinity, ratio: Infinity, need: 4.5, what: "" };
+  mobileSingle.forEach((item, index) => {
+    const parsed = parseColor(item.color);
+    const alpha = parsed.alpha * item.fade;
+    for (const bg of mobileSamples[index]) {
+      const rgb = parsed.rgb.map((v, i) => v * alpha + bg[i] * (1 - alpha));
+      const val = ratio(rgb, bg);
+      if (val - item.need < mobileWorst.margin) mobileWorst = { margin: val - item.need, ratio: val, need: item.need, what: `${item.what} fg ${rgb.map(Math.round)} bg ${bg}` };
+    }
+  });
+  console.log(`      N19 ${theme} 390: lowest ${mobileWorst.ratio.toFixed(2)}:1 (needs ${mobileWorst.need}) on ${mobileWorst.what}`);
+  check(mobileSingle.length > 0 && mobileWorst.ratio >= mobileWorst.need, `390 contrast ${mobileWorst.ratio.toFixed(2)} needs ${mobileWorst.need} on ${mobileWorst.what}`);
   await s.close();
 });
 
