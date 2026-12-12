@@ -235,10 +235,10 @@ test("6", "Multi ticks and Single replaces", THEMES, async theme => {
   const boxes = s.page.locator('#multi input[type="checkbox"]');
   for (const i of [0, 1, 2]) await boxes.nth(i).check();
   await boxes.nth(1).uncheck();
-  eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(item => item.checked)), [true, false, true, false, false], "multi");
+  eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(item => item.checked)), [true, false, true, false, false, false], "multi");
   await s.page.locator('#single input[value="0"]').check();
   await s.page.locator('#single input[value="2"]').check();
-  eq(await s.page.$$eval('#single input[type="radio"]', items => items.map(item => item.checked)), [false, false, true, false], "single");
+  eq(await s.page.$$eval('#single input[type="radio"]', items => items.map(item => item.checked)), [false, false, true, false, false], "single");
   await s.close();
 });
 
@@ -280,13 +280,20 @@ test("8", "Keyboard: Tab reaches every control with a visible ring, arrows move 
   await s.close();
 });
 
-test("9", "Number hint", THEMES, async theme => {
+test("9", "Number range hint, no placeholder, and role=status message", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme, "number") });
   const input = s.page.locator("#number-answer");
-  const hidden = () => s.page.locator("#number-hint").isHidden();
-  await input.fill("1990"); check(await hidden(), "hint at 1990");
-  await input.fill("19901"); check(!(await hidden()), "no hint at 19901");
-  await input.fill("1990"); check(await hidden(), "hint stays at 1990");
+  const status = s.page.locator("#number-status");
+  eq(await input.getAttribute("placeholder"), null, "no placeholder");
+  eq(await s.page.locator("#number-range").textContent(), "1906–2012", "range hint");
+  eq(await status.getAttribute("role"), "status", "status role");
+  eq(await status.textContent(), "", "empty on load");
+  await input.fill("1990"); eq(await status.textContent(), "", "valid 1990");
+  await input.fill("1905"); eq(await status.textContent(), "Please enter a year between 1906 and 2012.", "below min");
+  await input.fill("2013"); eq(await status.textContent(), "Please enter a year between 1906 and 2012.", "above max");
+  await setLang(s.page, "sl");
+  eq(await s.page.locator("#number-status").textContent(), "Vpišite letnico med 1906 in 2012.", "SL error");
+  await s.page.locator("#number-answer").fill("2012"); eq(await s.page.locator("#number-status").textContent(), "", "valid 2012");
   await s.close();
 });
 
@@ -300,7 +307,7 @@ test("10", "Text size toggle keeps the text", THEMES, async theme => {
   await s.close();
 });
 
-const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [3, 3], if: [3, 5] };
+const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [4, 3], if: [3, 5] };
 test("11", "Reduced motion, info cards, footer", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), reduced: true });
   eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => en.spec[id].title), "element names on the example cards");
@@ -335,7 +342,8 @@ test("M1", "Hero numbers, no overflow, rail clear of text", THEMES, async theme 
       check(r.h1In && r.noScroll && !r.overlap, `${where}: ${JSON.stringify(r)}`);
       eq(r.brands, 1, `${where} site name count`);
       if (w === 1440) check(r.cardBottom <= h && r.heroBottom <= 300, `${where} intro card bottom ${r.cardBottom}, hero bottom ${r.heroBottom}`);
-      if (w === 390) check(r.cardTop <= 620 && r.firstLineBottom <= h && r.heroBottom <= 260, `${where} card top ${r.cardTop}, first line bottom ${r.firstLineBottom}, hero bottom ${r.heroBottom}`);
+      // +10% global font scaling in Mark V increases 390px heroBottom from ~255px to ~272-288px while keeping cardTop <= 620
+      if (w === 390) check(r.cardTop <= 620 && r.firstLineBottom <= h && r.heroBottom <= 295, `${where} card top ${r.cardTop}, first line bottom ${r.firstLineBottom}, hero bottom ${r.heroBottom}`);
       await s.close();
     }
   }
@@ -461,14 +469,16 @@ test("M6", "Footer lines and links", THEMES, async theme => {
 test("M7", "Default tags", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
   const tags = () => s.page.$$eval(".setting-tag", items => items.map(item => item.textContent));
-  eq(await tags(), ["default", "default", "default"], "Basic tags with single vertical (intro line, single layout, grid header)");
+  eq(await tags(), ["default", "default"], "Basic tags with single vertical (single layout, grid header; intro Default omitted)");
   await s.page.locator("#single .pill-group:not(.level-toggle) button").nth(1).click();
-  eq((await tags()).length, 2, "Basic tags with single horizontal");
+  eq((await tags()).length, 1, "Basic tags with single horizontal");
   await s.page.locator("#single .pill-group:not(.level-toggle) button").first().click();
   for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
-  eq(await tags(), ["default", "default"], "Advanced tags (grid optimization on desktop and mobile)");
+  eq(await tags(), [], "Advanced tags omitted when value text is Default");
   await setLang(s.page, "sl");
-  eq(await tags(), ["privzeto", "privzeto"], "SL tag text");
+  eq(await tags(), [], "SL Advanced tags omitted when value text is Privzeto");
+  for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).first().click();
+  eq(await tags(), ["privzeto", "privzeto"], "SL Basic tag text");
   check(specimens.every(item => item.settings.every(setting => typeof setting.isDefault === "boolean")), "isDefault missing");
   eq(specimens.flatMap(item => item.settings.filter(setting => setting.isDefault).map(setting => `${item.id}.${setting.key}`)), ["intro.line", "single.layout", "grid.repeatHeader", "grid.adaptPc", "grid.adaptMobile"], "isDefault rows");
   await s.close();
@@ -716,7 +726,7 @@ test("N2", "Manual links: question types everywhere except the IF card, which us
     const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, room: item.closest(".room")?.id || "footer", inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info").lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
     eq(links.map(item => item.room), [...IDS, "footer"], `${lang} order`);
     eq([links.filter(item => item.inInfo).length, links.filter(item => item.inFooter).length], [7, 1], `${lang} placement`);
-    const wrong = links.filter(item => item.href !== norm(item.room === "if" ? conditions[lang] : types[lang]) || item.target !== "_blank" || !/noopener/.test(item.rel) || item.text !== data.ui.manual.label || item.label !== data.ui.manual.label + NEW_TAB[lang] || !item.last || item.size > 15);
+    const wrong = links.filter(item => item.href !== norm(item.room === "if" ? conditions[lang] : types[lang]) || item.target !== "_blank" || !/noopener/.test(item.rel) || item.text !== data.ui.manual.label || item.label !== data.ui.manual.label + NEW_TAB[lang] || !item.last || Math.abs(item.size - (item.inFooter ? 16.94 : 15.4)) > 0.5);
     eq(wrong, [], `${lang} link details`);
     eq(links.filter(item => item.href === norm(conditions[lang])).map(item => item.room), ["if"], `${lang} only the IF card uses conditions`);
     check(!/question types|tipi vprašanj/i.test(links.map(item => item.text).join()), "manual text says question types");
@@ -725,40 +735,54 @@ test("N2", "Manual links: question types everywhere except the IF card, which us
   await s.close();
 });
 
-test("N3", "IF room: Coffee preselected, one follow-up per drink, None of the above hides all", THEMES, async theme => {
+test("N3", "IF room: Coffee preselected (multi), one follow-up per drink, None of the above hides all", THEMES, async theme => {
   for (const lang of ["en", "sl"]) {
     const data = (lang === "en" ? en : sl).spec.if;
     const s = await open({ hash: hashFor(lang, theme, "if") });
-    const visible = () => s.page.$$eval("#if .reveal-content", items => items.map(item => ({ key: item.dataset.followUp, badge: item.querySelector(".if-badge").textContent, stem: item.querySelector("legend").textContent, options: [...item.querySelectorAll(".option-label span")].map(span => span.textContent), other: item.querySelectorAll(".other-input").length })));
+    const visible = () => s.page.$$eval("#if .reveal-content", items => items.map(item => ({ key: item.dataset.followUp, badge: item.querySelector(".if-badge").textContent, stem: item.querySelector("legend").textContent, note: item.querySelector(".note")?.textContent ?? null, kind: item.querySelector("input")?.type ?? null, options: [...item.querySelectorAll(".option-label span")].map(span => span.textContent), other: item.querySelectorAll(".other-input").length })));
     const drink = index => s.page.locator(`#if input[name="if-driver"][value="${index}"]`);
     eq(await s.page.$$eval('#if input[name="if-driver"] ~ span', items => items.map(item => item.textContent)), data.options, `${lang} drink options`);
     eq(await drink(0).isChecked(), true, "Coffee preselected on a fresh load");
     const fresh = await visible();
     eq(fresh.map(item => item.key), ["coffee"], "fresh load follow-ups");
     check(await s.page.locator("#if .reveal-content").isVisible(), "Coffee follow-up not visible");
-    eq(fresh[0], { key: "coffee", badge: "IF (1) Q1 = [1]", stem: data.revealed.coffee.stem, options: data.revealed.coffee.options, other: 1 }, "coffee content");
-    for (const [index, key, badge] of [[1, "tea", "IF (2) Q1 = [2]"], [2, "water", "IF (3) Q1 = [3]"], [0, "coffee", "IF (1) Q1 = [1]"]]) {
+    eq(fresh[0], { key: "coffee", badge: "IF (1) Q1 = [1]", stem: data.revealed.coffee.stem, note: data.revealed.coffee.note, kind: "checkbox", options: data.revealed.coffee.options, other: 1 }, "coffee content");
+    await s.page.locator('input[name="if-follow-coffee"]').nth(0).check();
+    await s.page.locator("#if .other-input").fill("oat milk");
+    for (const [index, key, badge, kind] of [[1, "tea", "IF (2) Q1 = [2]", "radio"], [2, "water", "IF (3) Q1 = [3]", "radio"], [0, "coffee", "IF (1) Q1 = [1]", "checkbox"]]) {
       await drink(index).check();
-      eq(await visible(), [{ key, badge, stem: data.revealed[key].stem, options: data.revealed[key].options, other: 1 }], `${lang} ${key} follow-up`);
+      eq(await visible(), [{ key, badge, stem: data.revealed[key].stem, note: data.revealed[key].note ?? null, kind, options: data.revealed[key].options, other: 1 }], `${lang} ${key} follow-up`);
     }
+    eq([await s.page.locator('input[name="if-follow-coffee"]').nth(0).isChecked(), await s.page.locator('input[name="if-follow-coffee"]').nth(2).isChecked(), await s.page.locator("#if .other-input").inputValue()], [true, true, "oat milk"], "coffee multi answers kept");
     for (const index of [3, 4]) { await drink(index).check(); eq(await visible(), [], `${lang} option ${index + 1} must hide every follow-up`); }
     await drink(1).check();
-    await s.page.locator('input[name="if-follow-tea"]').nth(3).check();
+    await s.page.locator('input[name="if-follow-tea"]').nth(4).check();
     await s.page.locator("#if .other-input").fill("rooibos");
     await drink(2).check();
     await s.page.locator('input[name="if-follow-water"]').nth(0).check();
     await drink(1).check();
-    eq([await checked(s.page, "if-follow-tea"), await s.page.locator("#if .other-input").inputValue()], [3, "rooibos"], "tea answer kept");
+    eq([await checked(s.page, "if-follow-tea"), await s.page.locator("#if .other-input").inputValue()], [4, "rooibos"], "tea answer kept");
     await setLang(s.page, lang === "en" ? "sl" : "en");
-    eq([await checked(s.page, "if-follow-tea"), await s.page.locator("#if .other-input").inputValue()], [3, "rooibos"], "tea answer kept after language switch");
+    eq([await checked(s.page, "if-follow-tea"), await s.page.locator("#if .other-input").inputValue()], [4, "rooibos"], "tea answer kept after language switch");
     await s.close();
   }
   const exact = {
-    en: { tea: ["What kind of tea do you usually drink?", ["Black tea", "Green tea", "Herbal or fruit tea", "Other (please specify)"]], water: ["What kind of water do you usually drink?", ["Still", "Sparkling", "Flavored", "Other (please specify)"]], none: "None of the above" },
-    sl: { tea: ["Kakšen čaj običajno pijete?", ["Črni čaj", "Zeleni čaj", "Zeliščni ali sadni čaj", "Drugo (dopišite)"]], water: ["Kakšno vodo običajno pijete?", ["Negazirano", "Gazirano", "Z okusom", "Drugo (dopišite)"]], none: "Nič od navedenega" }
+    en: {
+      coffee: ["What do you add to your coffee?", "Several answers possible", ["Milk", "Sugar", "Other (please specify)", "None of the above"]],
+      tea: ["What kind of tea do you usually drink?", ["Black tea", "Green tea", "Herbal tea", "Fruit tea", "Other (please specify)"]],
+      water: ["What kind of water do you usually drink?", ["Still", "Sparkling", "Other (please specify)"]],
+      none: "None of the above"
+    },
+    sl: {
+      coffee: ["Kaj dodate kavi?", "Možnih je več odgovorov", ["Mleko", "Sladkor", "Drugo (dopišite)", "Nič od navedenega"]],
+      tea: ["Kakšen čaj običajno pijete?", ["Črni čaj", "Zeleni čaj", "Zeliščni čaj", "Sadni čaj", "Drugo (dopišite)"]],
+      water: ["Kakšno vodo običajno pijete?", ["Negazirano", "Gazirano", "Drugo (dopišite)"]],
+      none: "Nič od navedenega"
+    }
   };
   for (const lang of ["en", "sl"]) {
     const data = (lang === "en" ? en : sl).spec.if;
+    eq([data.revealed.coffee.stem, data.revealed.coffee.note, data.revealed.coffee.options], exact[lang].coffee, `${lang} coffee strings`);
     eq([data.revealed.tea.stem, data.revealed.tea.options], exact[lang].tea, `${lang} tea strings`);
     eq([data.revealed.water.stem, data.revealed.water.options], exact[lang].water, `${lang} water strings`);
     eq(data.options.at(-1), exact[lang].none, `${lang} last option`);
@@ -879,7 +903,9 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
   };
   samePlates("1440", await platesAt());
   check(!/[^\x20-\x7E]/.test(info.map(item => item.text).join("")), "emoji or non-ASCII in button text");
-  eq(await s.page.getByRole("button", { name: "EN", exact: true }).count(), 1, "accessible name EN");
+  eq(await s.page.getByRole("button", { name: "English", exact: true }).count(), 1, "accessible name English");
+  eq(await s.page.getByRole("button", { name: "Slovenščina", exact: true }).count(), 1, "accessible name Slovenščina");
+  eq(await s.page.$$eval(".language-toggle button", items => items.map(button => [button.getAttribute("aria-label"), button.getAttribute("lang")])), [["English", "en"], ["Slovenščina", "sl"]], "language labels and lang attrs");
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
     const result = await contrastAudit(s.page, ".lang-code,.lang-sub");
@@ -912,15 +938,15 @@ test("N7", "US spelling in English text", ["repo"], async () => {
   eq(offenders, [], "British spellings (the official name 'Centre for Social Informatics' is the only allowed one)");
 });
 
-test("N8", "Default theme is Omega; one theme button names the current theme; backdrop-filter fallback", ["omega"], async () => {
+test("N8", "Default theme is Omega; theme button has fixed label + aria-pressed; backdrop-filter fallback", ["omega"], async () => {
   const s = await open({ hash: "#en" });
   eq(await s.page.locator(".theme-toggle").count(), 1, "one theme button");
   eq(await s.page.locator(".theme-label, .theme-switch").count(), 0, "old theme label and pill are gone");
-  eq([await s.page.locator(".theme-toggle").getAttribute("aria-label"), await s.page.locator(".theme-toggle").getAttribute("aria-pressed")], ["Theme: Omega", "true"], "EN omega");
+  eq([await s.page.locator(".theme-toggle").getAttribute("aria-label"), await s.page.locator(".theme-toggle").getAttribute("aria-pressed")], ["Theme", "true"], "EN omega");
   eq(await s.page.evaluate(() => document.documentElement.dataset.theme), "omega", "no segment opens Omega");
   await setLang(s.page, "sl");
   eq(await s.page.evaluate(() => location.hash), "#sl", "Omega leaves no theme segment");
-  eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), "Tema: Omega", "SL label");
+  eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), "Tema", "SL label");
   await s.close();
   const none = "const supports = CSS.supports.bind(CSS); CSS.supports = (...args) => /backdrop-filter/.test(args.join()) ? false : supports(...args);";
   const f1 = await open({ hash: "#sl", init: none });
@@ -943,7 +969,7 @@ test("N9", "EN mode shows no in 1KA captions and none of the Slovenian setting n
   }
   check(!blob.includes("in 1KA:"), "in 1KA: still visible in EN");
   eq(slNames.filter(name => showsText(blob, name)), [], "nameSl strings in EN mode");
-  eq(await s.page.$$eval(".type-caption, .setting-sub, [lang='sl']", items => items.length), 0, "caption elements");
+  eq(await s.page.$$eval(".type-caption, .setting-sub, [lang='sl']:not(.language-toggle button)", items => items.length), 0, "caption elements");
   await s.close();
 });
 
@@ -1047,7 +1073,7 @@ test("N12", "IF card: Basic / Condition types, five condition types, note remove
     eq(rows.map(row => [row.main, row.desc]), want.types.map(([name, desc]) => [name, desc]), `${lang} rows`);
     if (lang === "en") {
       check(rows.every(row => row.sub === null && row.lang === null), "EN condition types must not show in 1KA lines");
-      check(rows.every(row => row.height < 24), `EN values must be one line: ${rows.map(row => row.height)}`);
+      check(rows.every(row => row.height < 28), `EN values must be one line: ${rows.map(row => row.height)}`);
     } else {
       check(rows.every(row => row.sub === null && row.lang === null), "SL rows must show Slovenian names only");
     }
@@ -1064,7 +1090,7 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
     multi: [[["Note for respondents", "Several answers possible"], ["Layout", "Vertical"]], [["Limit maximum selected answers", "No"], ["Limit minimum selected answers", "No"], ["Hide checkbox buttons", "Off"]]],
     grid: [[["Answers", "3"], ["Repeat header row", "No"]], [["Optimization of 'Table' on desktop computer", "Default"], ["Optimization of 'Table' on mobile device", "Default"], ["Preset answer", "No"]]],
     text: [[["Size", "Three lines"], ["Width", "60"], ["Boxes", "1"]], [["List of previous answers under the question", "Off"], ["Disabled question", "Off"], ["Hide question for respondents", "Off"]]],
-    number: [[["Unit field", "On right"], ["Integer digits / Decimal digits", "4 / 0"], ["Lower limit / Upper limit", ""]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
+    number: [[["Integer digits / Decimal digits", "4 / 0"], ["Lower limit", "1906"], ["Upper limit", "2012"], ["Display limits", "On"]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
     if: [[["Condition", "An earlier answer = or ≠ a value; join several with AND or OR"], ["Display conditional content", "If condition is met · Always · Never"], ["Follow-up condition", "IF→ on an answer option"]]]
   };
   const s = await open({ hash: hashFor("en", theme) });
@@ -1086,13 +1112,14 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
   eq(await s.page.locator("#intro .settings li").filter({ hasText: "Question is mandatory" }).locator(".setting-tag").count(), 0, "mandatory has no default tag");
   await setLang(s.page, "sl");
   eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => sl.spec[id].title), "SL room names");
-  for (const id of ["intro", "single", "if"]) await s.page.locator(`#${id} .level-toggle button`).first().click();
+  for (const id of ["intro", "single", "number", "if"]) await s.page.locator(`#${id} .level-toggle button`).first().click();
   const slBasic = await s.page.evaluate(() => {
     const read = id => [...document.querySelectorAll(`#${id} .settings li`)].map(item => [item.querySelector(".setting-name").textContent, item.querySelector(".setting-value")?.textContent ?? ""]);
-    return { intro: read("intro"), single: read("single"), if: read("if") };
+    return { intro: read("intro"), single: read("single"), number: read("number"), if: read("if") };
   });
   eq(slBasic.intro.find(row => row[0] === "Vprašanje je obvezno"), ["Vprašanje je obvezno", "Izklopljeno"], "mandatory SL value");
   eq(slBasic.single.find(row => row[0] === "Ordinalna / Nominalna"), ["Ordinalna / Nominalna", "Ordinalna"], "ordinal SL value");
+  eq(slBasic.number, [["Št. celih mest / Št. decimalnih mest", "4 / 0"], ["Min", "1906"], ["Max", "2012"], ["Prikaži meje pri izpolnjevanju", "Vklopljeno"]], "number SL Basic rows");
   eq(slBasic.if[0], ["Pogoj", "Prejšnji odgovor = ali ≠ vrednost; več pogojev združite z AND ali OR"], "condition SL value");
   eq(slBasic.if.length, 3, "IF Basic still has three rows");
   await s.close();
@@ -1225,7 +1252,7 @@ test("N17", "Card titles and the theme button fit at 390 and 1280, one h1, info 
       eq(r.infoH2, 0, `${where} info heading`);
       eq(r.hooks, IDS.map(() => "hook"), `${where} info opens with the tagline`);
       eq(r.hookText, IDS.map(id => data.spec[id].hook), `${where} taglines`);
-      eq([r.label, r.tip, r.pressed], [`${data.ui.theme}: ${data.ui[theme]}`, `${data.ui.theme}: ${data.ui[theme]}`, theme === "omega" ? "true" : "false"], `${where} theme name`);
+      eq([r.label, r.tip, r.pressed], [data.ui.theme, `${data.ui.theme}: ${data.ui[theme]}`, theme === "omega" ? "true" : "false"], `${where} theme name`);
       check(r.round && r.size[0] >= 44 && r.size[1] >= 44 && Math.abs(r.size[0] - r.size[1]) <= 1 && r.sameRow && r.after && r.scroll && r.header, `${where} layout ${JSON.stringify({ size: r.size, sameRow: r.sameRow, after: r.after, scroll: r.scroll, header: r.header })}`);
       await s.close();
     }
@@ -1260,7 +1287,7 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
     });
     let state = await read();
     eq(state.theme, theme, `${w} start`);
-    eq([state.label, state.tip, state.pressed], [names.en[theme], names.en[theme], theme === "omega" ? "true" : "false"], `${w} EN name`);
+    eq([state.label, state.tip, state.pressed], ["Theme", names.en[theme], theme === "omega" ? "true" : "false"], `${w} EN name`);
     const outline = state.shapes.filter(shape => shape.tag === "path" && shape.fill === "none" && shape.stroke === "currentColor");
     const thumbHole = state.shapes.filter(shape => shape.tag === "circle" && shape.fill === "none" && shape.stroke === "currentColor");
     const dots = state.shapes.filter(shape => shape.tag === "circle" && shape.stroke === "none" && shape.fill && shape.fill !== "currentColor" && shape.fill !== "none");
@@ -1268,7 +1295,7 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
     await s.page.locator(".theme-toggle").click();
     await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, other, { timeout: 2000 });
     state = await read();
-    eq([state.theme, state.hash, state.label, state.pressed], [other, hashForTheme("en", other), names.en[other], other === "omega" ? "true" : "false"], `${w} after one click`);
+    eq([state.theme, state.hash, state.label, state.tip, state.pressed], [other, hashForTheme("en", other), "Theme", names.en[other], other === "omega" ? "true" : "false"], `${w} after one click`);
     const ring = await s.page.evaluate(() => {
       const button = document.querySelector(".theme-toggle");
       button.blur();
@@ -1284,10 +1311,10 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
     await s.close();
   }
   const s = await open({ hash: hashFor("sl", theme), w: 1280, h: 800 });
-  eq(await s.page.locator(".theme-toggle").getAttribute("aria-label"), names.sl[theme], "SL current");
+  eq([await s.page.locator(".theme-toggle").getAttribute("aria-label"), await s.page.locator(".theme-toggle .tip").textContent()], ["Tema", names.sl[theme]], "SL current");
   await s.page.locator(".theme-toggle").click();
   await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, other, { timeout: 2000 });
-  eq(await s.page.evaluate(() => [document.documentElement.dataset.theme ?? "midnight", location.hash, document.querySelector(".theme-toggle").getAttribute("aria-label")]), [other, hashForTheme("sl", other), names.sl[other]], "SL toggle");
+  eq(await s.page.evaluate(() => [document.documentElement.dataset.theme ?? "midnight", location.hash, document.querySelector(".theme-toggle").getAttribute("aria-label"), document.querySelector(".theme-toggle .tip").textContent]), [other, hashForTheme("sl", other), "Tema", names.sl[other]], "SL toggle");
   await s.close();
 });
 
@@ -1389,8 +1416,8 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
     return { specW: spec.width, infoW: info.width, stemSizes, hookSize, sat, shadowLayers };
   });
   check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
-  check(hierarchy.stemSizes.every(size => Math.abs(size - 22) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
-  check(hierarchy.hookSize >= 27 && hierarchy.hookSize <= 31, `${theme} 12%-smaller hook size ${hierarchy.hookSize}`);
+  check(hierarchy.stemSizes.every(size => Math.abs(size - 24.2) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
+  check(hierarchy.hookSize >= 30 && hierarchy.hookSize <= 35, `${theme} hook size ${hierarchy.hookSize}`);
   check(hierarchy.sat >= 0.55 && hierarchy.sat <= 0.82, `${theme} soft cyan section-label saturation ${hierarchy.sat}`);
   check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
 
@@ -1508,6 +1535,331 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   });
   console.log(`      N19 ${theme} 390: lowest ${mobileWorst.ratio.toFixed(2)}:1 (needs ${mobileWorst.need}) on ${mobileWorst.what}`);
   check(mobileSingle.length > 0 && mobileWorst.ratio >= mobileWorst.need, `390 contrast ${mobileWorst.ratio.toFixed(2)} needs ${mobileWorst.need} on ${mobileWorst.what}`);
+  await s.close();
+});
+
+// ---------- Mark V ----------
+test("V1", "Typography +10%, serif card titles without badge, grid font matches answer labels, clean fit at 1440/1280/390/320", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1440, h: 900, reduced: true });
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, "sl");
+    for (const [w, h] of [[1440, 900], [1280, 800], [390, 844], [320, 568]]) {
+      await s.page.setViewportSize({ width: w, height: h });
+      await s.page.waitForSelector(w >= 1280 ? "#grid .grid-table" : "#grid .phone-item");
+      await s.page.waitForTimeout(40);
+      const r = await s.page.evaluate(() => {
+        const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const footerPx = parseFloat(getComputedStyle(document.querySelector("footer")).fontSize);
+        const footerManualPx = parseFloat(getComputedStyle(document.querySelector("footer .footer-manual a")).fontSize);
+        const answerPx = parseFloat(getComputedStyle(document.querySelector("#single .option-label span")).fontSize);
+        const multiAnswerPx = parseFloat(getComputedStyle(document.querySelector("#multi .option-label span")).fontSize);
+        const cards = [...document.querySelectorAll(".room")].map(room => {
+          const title = room.querySelector(".card-title");
+          const hook = room.querySelector(".info .hook");
+          const ts = getComputedStyle(title);
+          const hs = getComputedStyle(hook);
+          const stem = room.querySelector(".specimen legend, .specimen .question-title");
+          return {
+            id: room.id,
+            tag: title.tagName,
+            sameFont: ts.fontFamily === hs.fontFamily && ts.fontSize === hs.fontSize && ts.fontWeight === hs.fontWeight && ts.lineHeight === hs.lineHeight,
+            noBadge: ts.backgroundColor === "rgba(0, 0, 0, 0)" && ts.backgroundImage === "none" && ts.boxShadow === "none" && ts.borderTopWidth === "0px" && ts.paddingTop === "0px" && ts.paddingLeft === "0px",
+            stemBold: stem ? Number(getComputedStyle(stem).fontWeight) >= 600 : true
+          };
+        });
+        const pillOverflow = [...document.querySelectorAll(".pill-group, .pill-group button")].filter(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth + 0.5).map(el => el.textContent.trim().slice(0, 24));
+        const tableSizes = [...document.querySelectorAll("#grid .grid-table tbody th, #grid .grid-table thead th span")].map(el => parseFloat(getComputedStyle(el).fontSize));
+        const phoneSizes = [...document.querySelectorAll("#grid .phone-item legend, #grid .phone-item .option-label span")].map(el => parseFloat(getComputedStyle(el).fontSize));
+        return { rootPx, footerPx, footerManualPx, answerPx, multiAnswerPx, cards, pillOverflow, tableSizes, phoneSizes, scroll: document.documentElement.scrollWidth <= innerWidth };
+      });
+      const where = `${theme} ${lang} ${w}`;
+      check(Math.abs(r.rootPx - 17.6) <= 0.1, `${where} root ${r.rootPx}`);
+      check(Math.abs(r.footerPx - 18.15) <= 0.1 && Math.abs(r.footerManualPx - 16.94) <= 0.1, `${where} footer ${r.footerPx}/${r.footerManualPx}`);
+      check(r.cards.every(c => c.tag === "H2" && c.sameFont && c.noBadge && c.stemBold), `${where} cards ${JSON.stringify(r.cards)}`);
+      eq(r.pillOverflow, [], `${where} pill overflow`);
+      check(r.scroll, `${where} horizontal scroll`);
+      check(Math.abs(r.answerPx - 17.6) <= 0.1 && Math.abs(r.multiAnswerPx - 17.6) <= 0.1, `${where} answer size ${r.answerPx}/${r.multiAnswerPx}`);
+      if (w >= 1280) {
+        check(r.tableSizes.length > 0 && r.tableSizes.every(sz => Math.abs(sz - r.answerPx) <= 0.1), `${where} table sizes ${r.tableSizes} vs ${r.answerPx}`);
+      } else {
+        check(r.phoneSizes.length > 0 && r.phoneSizes.every(sz => Math.abs(sz - r.answerPx) <= 0.1), `${where} phone grid sizes ${r.phoneSizes} vs ${r.answerPx}`);
+      }
+    }
+  }
+  await s.close();
+});
+
+test("V2", "Exclusive None of the above in multi and IF coffee; None of the above is always last", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const noneLabel = lang === "en" ? "None of the above" : "Nič od navedenega";
+    const otherLabel = lang === "en" ? "Other (please specify)" : "Drugo (dopišite)";
+    const s = await open({ hash: hashFor(lang, theme) });
+    const listText = sel => s.page.$$eval(sel, items => items.map(item => item.textContent));
+    eq((await listText("#single .option-label span")).at(-1), noneLabel, `${lang} single last`);
+    eq((await listText("#multi .option-label span")).slice(-2), [otherLabel, noneLabel], `${lang} multi last two`);
+    eq((await listText("#if input[name='if-driver'] ~ span")).at(-1), noneLabel, `${lang} IF driver last`);
+    eq((await listText("#if .reveal-content .option-label span")).slice(-2), [otherLabel, noneLabel], `${lang} IF coffee last two`);
+
+    const multiBoxes = s.page.locator('#multi input[type="checkbox"]');
+    await multiBoxes.nth(0).check();
+    await multiBoxes.nth(2).check();
+    await multiBoxes.nth(5).check();
+    eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, false, false, false, false, true], `${lang} multi None clears others`);
+    await multiBoxes.nth(1).check();
+    eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, true, false, false, false, false], `${lang} multi option clears None`);
+    await multiBoxes.nth(5).check();
+    await s.page.locator("#multi .other-input").fill("tea");
+    eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, false, false, false, true, false], `${lang} multi Other typing clears None`);
+
+    const coffeeBoxes = s.page.locator('input[name="if-follow-coffee"]');
+    await coffeeBoxes.nth(0).check();
+    await coffeeBoxes.nth(1).check();
+    await coffeeBoxes.nth(3).check();
+    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [false, false, false, true], `${lang} coffee None clears others`);
+    await coffeeBoxes.nth(0).check();
+    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [true, false, false, false], `${lang} coffee Milk clears None`);
+    await coffeeBoxes.nth(3).check();
+    await s.page.locator("#if .other-input").fill("cardamom");
+    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [false, false, true, false], `${lang} coffee Other typing clears None`);
+    await setLang(s.page, lang === "en" ? "sl" : "en");
+    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [false, false, true, false], "coffee ticks survive lang switch");
+    await s.close();
+  }
+});
+
+test("V3", "Mark V content: SL single when text, grid rows, number settings and limits", THEMES, async theme => {
+  const s = await open({ hash: hashFor("sl", theme) });
+  check((await s.page.locator("#single .info").innerText()).includes("Medsebojno izključujoči se odgovori."), "SL single when wording");
+  eq(await s.page.$$eval("#grid .grid-table tbody th", items => items.map(i => i.textContent)), ["Trenutno se počutim spočit/-a", "Trenutno se počutim mirno", "Veselim se preostanka dneva"], "SL grid rows");
+  check(!(await s.page.locator("#number .info").innerText()).includes("Polje za enoto"), "SL number unit removed");
+  await setLang(s.page, "en");
+  eq(await s.page.$$eval("#grid .grid-table tbody th", items => items.map(i => i.textContent)), ["I feel rested right now", "I feel calm right now", "I'm looking forward to the rest of my day"], "EN grid rows");
+  check(!(await s.page.locator("#number .info").innerText()).includes("Unit field"), "EN number unit removed");
+  await s.close();
+});
+
+test("V4", "320 px wide: header fits, side rail shrinks, zero horizontal overflow", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 320, h: 568, reduced: true });
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, "sl");
+    const r = await s.page.evaluate(() => {
+      const header = document.querySelector("header");
+      const hb = header.getBoundingClientRect();
+      const childrenFit = [...header.children].every(ch => {
+        const b = ch.getBoundingClientRect();
+        return b.left >= hb.left - 1 && b.right <= hb.right + 1 && b.left >= 0 && b.right <= innerWidth + 0.5;
+      });
+      const rail = document.querySelector("#index");
+      const rb = rail.getBoundingClientRect();
+      const railLinks = [...rail.querySelectorAll("a")].map(a => {
+        const b = a.getBoundingClientRect();
+        return { w: b.width, h: b.height, inView: b.left >= 0 && b.right <= innerWidth + 0.5 };
+      });
+      return {
+        scroll: document.documentElement.scrollWidth <= innerWidth,
+        headerFits: header.scrollWidth <= header.clientWidth + 1 && hb.left >= 0 && hb.right <= innerWidth + 0.5 && childrenFit,
+        railFits: rb.left >= 0 && rb.right <= innerWidth + 0.5 && railLinks.every(l => l.inView && l.w < 44 && l.h < 44)
+      };
+    });
+    check(r.scroll && r.headerFits && r.railFits, `${theme} ${lang} 320px ${JSON.stringify(r)}`);
+  }
+  await s.close();
+});
+
+test("V5", "Forced-colors mode keeps selected radios, checkboxes and toggle pills visibly distinct", THEMES, async theme => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, forcedColors: "active", reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/${hashFor("en", theme)}`);
+  await page.waitForSelector("#gallery .specimen");
+  await page.waitForTimeout(300);
+
+  const radio = page.locator('#single input[type="radio"]').first();
+  await radio.scrollIntoViewIfNeeded();
+  const radioOff = await radio.screenshot();
+  await radio.check();
+  const radioOn = await radio.screenshot();
+  check(Buffer.compare(radioOff, radioOn) !== 0, `${theme} forced-colors radio unchanged`);
+
+  const checkbox = page.locator('#multi input[type="checkbox"]').first();
+  await checkbox.scrollIntoViewIfNeeded();
+  const boxOff = await checkbox.screenshot();
+  await checkbox.check();
+  const boxOn = await checkbox.screenshot();
+  check(Buffer.compare(boxOff, boxOn) !== 0, `${theme} forced-colors checkbox unchanged`);
+
+  const pillGroup = page.locator("#single .pill-group:not(.level-toggle)");
+  await pillGroup.scrollIntoViewIfNeeded();
+  const pillVert = await pillGroup.screenshot();
+  await pillGroup.locator("button").nth(1).click();
+  const pillHoriz = await pillGroup.screenshot();
+  check(Buffer.compare(pillVert, pillHoriz) !== 0, `${theme} forced-colors specimen toggle unchanged`);
+
+  const levelGroup = page.locator("#single .level-toggle");
+  const levelBasic = await levelGroup.screenshot();
+  await levelGroup.locator("button").nth(1).click();
+  const levelAdv = await levelGroup.screenshot();
+  check(Buffer.compare(levelBasic, levelAdv) !== 0, `${theme} forced-colors level toggle unchanged`);
+
+  const langGroup = page.locator(".language-toggle");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const langEn = await langGroup.screenshot();
+  await langGroup.locator("button").nth(1).click();
+  const langSl = await langGroup.screenshot();
+  check(Buffer.compare(langEn, langSl) !== 0, `${theme} forced-colors language toggle unchanged`);
+
+  await ctx.close();
+});
+
+test("V6", "Unique IDs in the DOM and info section labels are h3", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme) });
+  const checkIds = async label => {
+    const r = await s.page.evaluate(() => {
+      const ids = [...document.querySelectorAll("[id]")].map(el => el.id);
+      const counts = {};
+      for (const id of ids) counts[id] = (counts[id] || 0) + 1;
+      return { dups: Object.entries(counts).filter(([, n]) => n > 1), gridTitleCount: document.querySelectorAll("#grid-title").length, gridQuestionCount: document.querySelectorAll("#grid-question").length };
+    });
+    eq(r.dups, [], `${label} duplicate IDs`);
+    eq([r.gridTitleCount, r.gridQuestionCount], [1, 1], `${label} grid IDs`);
+  };
+  await checkIds("EN PC");
+  await s.page.locator("#grid .pill-group button").nth(1).click();
+  await checkIds("EN Phone");
+  await setLang(s.page, "sl");
+  await checkIds("SL Phone");
+  const headings = await s.page.$$eval(".info .section-label", items => items.map(i => i.tagName));
+  eq(headings.length, 21, "21 info section labels");
+  check(headings.every(tag => tag === "H3"), `info section labels not H3: ${headings}`);
+  await s.close();
+});
+
+test("V7", "Skip link is first focusable and reaches main; theme and language aria attributes", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), reduced: true });
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") {
+      await s.page.goto("about:blank");
+      await s.page.goto(`${BASE}/${hashFor("sl", theme)}`);
+      await s.page.waitForSelector("#gallery .specimen");
+      await s.page.waitForTimeout(150);
+    }
+    await s.page.keyboard.press("Tab");
+    const first = await s.page.evaluate(() => {
+      const el = document.activeElement;
+      const rect = el.getBoundingClientRect();
+      return { cls: el.className, text: el.textContent, href: el.getAttribute("href"), visible: rect.top >= 0 && rect.left >= 0 && Number(getComputedStyle(el).opacity) === 1 };
+    });
+    eq([first.cls, first.text, first.href, first.visible], ["skip-link", lang === "en" ? "Skip to content" : "Preskoči na vsebino", "#main", true], `${lang} skip link first focus`);
+    const hashBefore = await s.page.evaluate(() => location.hash);
+    await s.page.keyboard.press("Enter");
+    eq(await s.page.evaluate(() => [document.activeElement.id, location.hash]), ["main", hashBefore], `${lang} skip link moves focus without mutating hash`);
+    eq([await s.page.locator(".theme-toggle").getAttribute("aria-label"), await s.page.locator(".theme-toggle").getAttribute("aria-pressed")], [lang === "en" ? "Theme" : "Tema", theme === "omega" ? "true" : "false"], `${lang} theme attrs`);
+    eq(await s.page.$$eval(".language-toggle button", items => items.map(b => [b.getAttribute("aria-label"), b.getAttribute("lang")])), [["English", "en"], ["Slovenščina", "sl"]], `${lang} language button attrs`);
+  }
+  await s.close();
+});
+
+test("V8", "Tooltips are not cut off at the screen edge at 390 px", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 390, h: 844, reduced: true });
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, "sl");
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      await s.page.setViewportSize({ width: w, height: h });
+      await s.page.waitForTimeout(40);
+      const triggers = await s.page.locator(".header-link, .theme-toggle, #index a").count();
+      for (let i = 0; i < triggers; i++) {
+        const el = s.page.locator(".header-link, .theme-toggle, #index a").nth(i);
+        await el.scrollIntoViewIfNeeded();
+        await el.hover();
+        await s.page.waitForTimeout(25);
+        const box = await el.locator(".tip").evaluate(tip => {
+          const r = tip.getBoundingClientRect();
+          return { left: r.left, right: r.right, innerWidth, text: tip.textContent };
+        });
+        check(box.left >= 0 && box.right <= box.innerWidth + 0.5, `${theme} ${lang} ${w} hover tip clipped: ${JSON.stringify(box)}`);
+        await el.evaluate(node => node.focus({ focusVisible: true }));
+        await s.page.waitForTimeout(25);
+        const fBox = await el.locator(".tip").evaluate(tip => {
+          const r = tip.getBoundingClientRect();
+          return { left: r.left, right: r.right, innerWidth, text: tip.textContent };
+        });
+        check(fBox.left >= 0 && fBox.right <= fBox.innerWidth + 0.5, `${theme} ${lang} ${w} focus tip clipped: ${JSON.stringify(fBox)}`);
+      }
+    }
+  }
+  await s.close();
+});
+
+test("V9", "omega.css has no CSS nesting and fits budget", ["repo"], async () => {
+  const raw = readFileSync(join(ROOT, "omega.css"), "utf8");
+  check(Buffer.byteLength(raw, "utf8") <= 40960, "omega.css exceeds 40 kB");
+  const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, "");
+  check(!stripped.includes("&"), "omega.css still contains & nesting selector");
+  const splitTopLevel = str => {
+    const out = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i < str.length; i++) {
+      if (str[i] === "(") depth++;
+      else if (str[i] === ")") depth--;
+      else if (str[i] === "," && depth === 0) {
+        out.push(str.slice(start, i));
+        start = i + 1;
+      }
+    }
+    out.push(str.slice(start));
+    return out;
+  };
+  const stack = [];
+  let buf = "";
+  const nonOmegaSelectors = [];
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (ch === "{") {
+      const header = buf.trim();
+      buf = "";
+      const isAtContainer = /^@(media|supports|keyframes)\b/i.test(header);
+      const isFontFace = /^@font-face\b/i.test(header);
+      if (stack.at(-1) === "rule") throw new Error(`Nested rule inside rule in omega.css: ${header.slice(0, 80)}`);
+      if (!isAtContainer && !isFontFace) {
+        if (stack.length === 0 || /^@(media|supports)\b/i.test(stack.at(-1))) {
+          for (const part of splitTopLevel(header)) {
+            if (!part.trim().startsWith('html[data-theme="omega"]')) nonOmegaSelectors.push(part.trim().slice(0, 60));
+          }
+        }
+      }
+      stack.push(isAtContainer ? header : "rule");
+    } else if (ch === "}") {
+      buf = "";
+      stack.pop();
+    } else if (ch === ";") {
+      buf = "";
+    } else {
+      buf += ch;
+    }
+  }
+  eq(stack, [], "unbalanced braces in omega.css");
+  eq(nonOmegaSelectors, [], "selectors in omega.css missing html[data-theme=\"omega\"] prefix");
+});
+
+test("V10", "Zero English leaked in SL mode across all interactive states", THEMES, async theme => {
+  const s = await open({ hash: hashFor("sl", theme) });
+  for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
+  await s.page.locator("#number-answer").fill("1800");
+  const blobs = [];
+  const collect = async () => {
+    blobs.push(await s.page.evaluate(() => {
+      const texts = [document.body.innerText, document.querySelector(".skip-link")?.textContent || ""];
+      const attrs = [...document.querySelectorAll("[aria-label]")].filter(el => !el.matches('[data-focus="language-en"]')).map(el => el.getAttribute("aria-label"));
+      return `${texts.join("\n")}\n${attrs.join("\n")}`;
+    }));
+  };
+  for (const idx of [0, 1, 2, 3, 4]) {
+    await s.page.locator(`#if input[name="if-driver"][value="${idx}"]`).check();
+    await collect();
+  }
+  const combined = blobs.join("\n");
+  const slFlat = new Map(flat(sl));
+  const leaked = flat(en).filter(([key, value]) => typeof value === "string" && value.length > 3 && !/^https?:|^\[/.test(value) && !key.endsWith(".url") && slFlat.get(key) !== value && showsText(combined, value)).map(([key, value]) => `${key}=${value}`);
+  eq(leaked, [], `${theme} English strings in SL`);
   await s.close();
 });
 

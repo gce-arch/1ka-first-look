@@ -22,7 +22,8 @@
     "when": "Kdaj uporabiti",
     "settings": "Ključne nastavitve 1KA",
     "otherInput": "Dopišite",
-    "numberHint": "Uporabite največ 4 cela mesta in brez decimalnih mest.",
+    "skip": "Preskoči na vsebino",
+    "numberRangeError": "Vpišite letnico med 1906 in 2012.",
     "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
     "newTab": " (odpre se v novem zavihku)",
     "manual": { "label": "Več v uradnem priročniku 1KA", "url": "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", "conditions": "https://www.1ka.si/d/pomoc/vodic-za-uporabnike/urejanje/vprasalnik/pogoji" },
@@ -65,9 +66,9 @@
       "title": "Kategorije – en odgovor",
       "hook": "Ena izbira. Jasno in odločno.",
       "what": "Respondent izbere 1 odgovor med vnaprej določenimi kategorijami. Kategorija \"Drugo\" naredi vprašanje polodprto; dodati je mogoče manjkajoče vrednosti, npr. \"Ne vem\".",
-      "when": "Medsebojno izključujoči odgovori.",
+      "when": "Medsebojno izključujoči se odgovori.",
       "stem": "Kaj običajno popijete takoj zjutraj?",
-      "options": ["Kavo", "Čaj", "Vodo", "Kaj drugega"],
+      "options": ["Kavo", "Čaj", "Vodo", "Kaj drugega", "Nič od navedenega"],
       "settings": {
         "layout": {
           "nameSl": "Postavitev",
@@ -88,7 +89,7 @@
       "when": "Seznami, kjer lahko hkrati velja več odgovorov.",
       "stem": "Kaj od naštetega običajno počnete, preden začnete dan?",
       "note": "Možnih je več odgovorov",
-      "options": ["Se stuširam", "Zajtrkujem", "Telovadim", "Spremljam novice", "Drugo (dopišite)"],
+      "options": ["Se stuširam", "Zajtrkujem", "Telovadim", "Spremljam novice", "Drugo (dopišite)", "Nič od navedenega"],
       "settings": {
         "note": { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Možnih je več odgovorov" },
         "layout": {
@@ -107,7 +108,7 @@
       "what": "Najpriročnejši prikaz več postavk z enakimi možnimi odgovori: vrstice so postavke, stolpci so odgovori.",
       "when": "Ocenjevanje več vidikov na isti lestvici.",
       "stem": "V kolikšni meri se strinjate z naslednjimi trditvami?",
-      "rows": ["Sinoči sem dobro spal/-a", "Trenutno se počutim spočit/-a", "Veselim se današnjega dne"],
+      "rows": ["Trenutno se počutim spočit/-a", "Trenutno se počutim mirno", "Veselim se preostanka dneva"],
       "cols": ["Se ne strinjam", "Se niti strinjam niti ne strinjam", "Se strinjam"],
       "settings": {
         "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
@@ -142,11 +143,11 @@
       "what": "Za vnos števil, z neobveznim poljem za enoto in omejitvami (cela mesta, decimalna mesta, min, max, opozorilo).",
       "when": "Števila, količine, trajanja.",
       "stem": "Katerega leta ste bili rojeni?",
-      "placeholder": "1990",
       "settings": {
-        "unit": { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "Na desni" },
         "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Integer digits / Decimal digits", "value": "4 / 0" },
-        "minMax": { "nameSl": "Min / Max", "nameEn": "Lower limit / Upper limit", "value": "" },
+        "min": { "nameSl": "Min", "nameEn": "Lower limit", "value": "1906" },
+        "max": { "nameSl": "Max", "nameEn": "Upper limit", "value": "2012" },
+        "displayLimits": { "nameSl": "Prikaži meje pri izpolnjevanju", "nameEn": "Display limits", "value": "Vklopljeno" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
         "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "Brez" },
         "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Locked question for editing", "value": "Izklopljeno" }
@@ -162,18 +163,19 @@
       "revealed": {
         "coffee": {
           "badge": "IF (1) Q1 = [1]",
-          "stem": "Kako običajno pijete kavo?",
-          "options": ["Črno", "Z mlekom", "S sladkorjem", "Z mlekom in sladkorjem", "Drugo (dopišite)"]
+          "stem": "Kaj dodate kavi?",
+          "note": "Možnih je več odgovorov",
+          "options": ["Mleko", "Sladkor", "Drugo (dopišite)", "Nič od navedenega"]
         },
         "tea": {
           "badge": "IF (2) Q1 = [2]",
           "stem": "Kakšen čaj običajno pijete?",
-          "options": ["Črni čaj", "Zeleni čaj", "Zeliščni ali sadni čaj", "Drugo (dopišite)"]
+          "options": ["Črni čaj", "Zeleni čaj", "Zeliščni čaj", "Sadni čaj", "Drugo (dopišite)"]
         },
         "water": {
           "badge": "IF (3) Q1 = [3]",
           "stem": "Kakšno vodo običajno pijete?",
-          "options": ["Negazirano", "Gazirano", "Z okusom", "Drugo (dopišite)"]
+          "options": ["Negazirano", "Gazirano", "Drugo (dopišite)"]
         }
       },
       "settingsTitle": "Ključne nastavitve 1KA",

@@ -9,7 +9,7 @@ const state = {
   text: "",
   number: "",
   ifDriver: 0,
-  ifFollow: { coffee: null, tea: null, water: null },
+  ifFollow: { coffee: [], tea: null, water: null },
   ifOther: { coffee: "", tea: "", water: "" },
   layouts: { single: "vertical", multi: "vertical" },
   levels: {},
@@ -117,11 +117,11 @@ function themeControlLabel() {
 
 function paintThemeButton(button = document.querySelector(".theme-toggle")) {
   if (!button) return;
-  const label = themeControlLabel();
-  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-label", ui("theme"));
   button.setAttribute("aria-pressed", String(state.theme === "omega"));
   const tip = button.querySelector(".tip");
-  if (tip) tip.textContent = label;
+  if (tip) tip.textContent = themeControlLabel();
+  fitTooltip(button);
 }
 
 function setTheme(theme, animate = true) {
@@ -219,6 +219,7 @@ function headerGlyph(key) {
 const US_RED = "#BB133E";
 const US_BLUE = "#002147";
 const FLAG_CODES = { en: "US", sl: "SI" };
+const LANG_LABELS = { en: "English", sl: "Slovenščina" };
 
 function starPoints(cx, cy, outer, inner, points) {
   const coords = [];
@@ -312,6 +313,23 @@ const ROOM_ICONS = {
   if: [path("M12 21v-6.5M12 14.5c0-3-5-3-5-7M12 14.5c0-3 5-3 5-7"), circle(7, 6, 1.5, true), path("M14.5 9.2L17 6.6l2.5 2.6")]
 };
 
+function updateSkipLink() {
+  const skip = document.querySelector(".skip-link");
+  if (skip) skip.textContent = ui("skip");
+}
+
+function fitTooltip(trigger) {
+  const tip = trigger?.querySelector?.(".tip");
+  if (!tip || !tip.isConnected) return;
+  tip.style.removeProperty("--tip-x");
+  const rect = tip.getBoundingClientRect();
+  const pad = 8;
+  let shift = 0;
+  if (rect.left < pad) shift = Math.ceil(pad - rect.left);
+  else if (rect.right > innerWidth - pad) shift = Math.floor(innerWidth - pad - rect.right);
+  if (shift) tip.style.setProperty("--tip-x", `${shift}px`);
+}
+
 function createHeader() {
   const header = document.querySelector("#header");
   header.replaceChildren();
@@ -326,6 +344,8 @@ function createHeader() {
   const languages = toggle(ui("language"), [["en", ui("english")], ["sl", ui("slovenian")]], state.language, switchLanguage, "language");
   for (const button of languages.querySelectorAll("button")) {
     const code = button.dataset.focus.slice("language-".length);
+    button.setAttribute("aria-label", LANG_LABELS[code]);
+    button.setAttribute("lang", code);
     const art = code === "en" ? usFlag() : siFlag();
     const flag = svg(art.shapes, art.viewBox, art.attributes);
     flag.setAttribute("preserveAspectRatio", art.preserveAspectRatio);
@@ -469,8 +489,10 @@ function fillSettings(body, specimen) {
       continue;
     }
     const end = node("span", "setting-end");
+    const defaultTag = ui("defaultTag");
+    const valueIsDefault = typeof value === "string" && value.trim().toLowerCase() === defaultTag.trim().toLowerCase();
     if (value) end.append(node("span", "setting-value", value));
-    if (setting.isDefault && (!setting.defaultWhen || setting.defaultWhen === mode)) end.append(node("span", "setting-tag", ui("defaultTag")));
+    if (setting.isDefault && (!setting.defaultWhen || setting.defaultWhen === mode) && !valueIsDefault) end.append(node("span", "setting-tag", defaultTag));
     if (end.childNodes.length) row.append(end);
     list.append(row);
   }
@@ -498,10 +520,10 @@ function createInfo(specimen) {
   const info = node("aside", "info");
   const base = `spec.${specimen.id}`;
   info.append(el("p", "hook", `${base}.hook`));
-  info.append(node("p", "section-label", ui("what")), el("p", "", `${base}.what`));
-  info.append(node("p", "section-label", ui("when")), el("p", "", `${base}.when`));
+  info.append(node("h3", "section-label", ui("what")), el("p", "", `${base}.what`));
+  info.append(node("h3", "section-label", ui("when")), el("p", "", `${base}.when`));
   const settingsTitle = locales[state.language].spec[specimen.id].settingsTitle;
-  info.append(node("p", "section-label", settingsTitle || ui("settings")));
+  info.append(node("h3", "section-label", settingsTitle || ui("settings")));
   state.levels[specimen.id] ??= "basic";
   const body = node("div", "settings-body");
   const prefix = `${specimen.id}-level`;
@@ -518,8 +540,26 @@ function createInfo(specimen) {
   return info;
 }
 
-function optionList({ options, name, kind = "radio", selected, onChange, other, otherValue, onOther }) {
+function toggleCheckboxSelection(list, index, checked, exclusiveIndex) {
+  if (!checked) return list.filter(value => value !== index);
+  if (index === exclusiveIndex) return [exclusiveIndex];
+  return [...new Set([...list.filter(value => value !== exclusiveIndex), index])];
+}
+
+function optionList({ options, name, kind = "radio", selected, onChange, other, otherIndex, exclusiveIndex, otherValue, onOther }) {
   const list = node("div", "options");
+  const otherAt = typeof otherIndex === "number" ? otherIndex : (other ? options.length - 1 : -1);
+  const inputs = [];
+  const notify = (index, checked) => {
+    if (kind === "checkbox" && typeof exclusiveIndex === "number" && checked) {
+      if (index === exclusiveIndex) {
+        inputs.forEach((item, i) => { if (i !== exclusiveIndex) item.checked = false; });
+      } else if (inputs[exclusiveIndex]?.checked) {
+        inputs[exclusiveIndex].checked = false;
+      }
+    }
+    onChange(index, checked);
+  };
   options.forEach((text, index) => {
     const row = node("div", "option-row");
     row.dataset.flip = `${name}-${index}`;
@@ -529,10 +569,11 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
     input.name = name;
     input.value = String(index);
     input.checked = kind === "checkbox" ? selected.includes(index) : selected === index;
-    input.addEventListener("change", () => onChange(index, input.checked));
+    input.addEventListener("change", () => notify(index, input.checked));
+    inputs.push(input);
     label.append(input, node("span", "", text));
     row.append(label);
-    if (other && index === options.length - 1) {
+    if (other && index === otherAt) {
       const field = focusKey(node("input", "other-input"), `${name}-other`);
       field.type = "text";
       field.value = otherValue;
@@ -540,7 +581,7 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
       const select = () => {
         if (!input.checked) {
           input.checked = true;
-          onChange(index, true);
+          notify(index, true);
         }
       };
       field.addEventListener("click", select);
@@ -552,7 +593,8 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
   return list;
 }
 
-function choiceField(id, isMulti = false) {
+function choiceField(specimen, isMulti = false) {
+  const id = specimen.id;
   const spec = copy(`spec.${id}`);
   const fieldset = node("fieldset");
   fieldset.append(node("legend", "", spec.stem));
@@ -564,12 +606,14 @@ function choiceField(id, isMulti = false) {
     selected: state[id],
     onChange: (index, checked) => {
       if (isMulti) {
-        state.multi = checked ? [...new Set([...state.multi, index])] : state.multi.filter(value => value !== index);
+        state.multi = toggleCheckboxSelection(state.multi, index, checked, specimen.exclusiveIndex);
       } else {
         state[id] = index;
       }
     },
     other: isMulti,
+    otherIndex: specimen.otherIndex,
+    exclusiveIndex: specimen.exclusiveIndex,
     otherValue: state.multiOther,
     onOther: value => { state.multiOther = value; }
   });
@@ -655,18 +699,27 @@ function createReveal(region, specimen, animate) {
   const followUp = specimen.followUps.find(item => item.showWhen === state.ifDriver + 1);
   if (!followUp) return;
   const key = followUp.key;
+  const isMulti = followUp.kind === "multi";
   const spec = copy(`spec.if.revealed.${key}`);
   const content = node("div", "reveal-content");
   content.dataset.followUp = key;
   content.append(node("span", "if-badge", spec.badge));
   const fieldset = node("fieldset");
   fieldset.append(node("legend", "", spec.stem));
+  if (spec.note) fieldset.append(node("p", "note", spec.note));
   fieldset.append(optionList({
     options: spec.options,
     name: `if-follow-${key}`,
+    kind: isMulti ? "checkbox" : "radio",
     selected: state.ifFollow[key],
-    onChange: index => { state.ifFollow[key] = index; },
+    onChange: (index, checked) => {
+      state.ifFollow[key] = isMulti
+        ? toggleCheckboxSelection(state.ifFollow[key], index, checked, followUp.exclusiveIndex)
+        : index;
+    },
     other: followUp.otherText,
+    otherIndex: followUp.otherIndex,
+    exclusiveIndex: followUp.exclusiveIndex,
     otherValue: state.ifOther[key],
     onOther: value => { state.ifOther[key] = value; }
   }));
@@ -686,10 +739,10 @@ function createQuestion(specimen, card) {
   if (id === "intro") {
     card.append(node("p", "intro-copy", spec.stem), node("hr", "intro-line"));
   } else if (id === "single" || id === "multi") {
-    card.append(choiceField(id, id === "multi"));
+    card.append(choiceField(specimen, id === "multi"));
   } else if (id === "grid") {
     const title = node("h3", "question-title", spec.stem);
-    title.id = "grid-title";
+    title.id = "grid-question";
     const wrapper = node("div");
     wrapper.setAttribute("role", "group");
     wrapper.setAttribute("aria-labelledby", title.id);
@@ -711,17 +764,29 @@ function createQuestion(specimen, card) {
     input.type = "text";
     input.id = "number-answer";
     input.inputMode = "numeric";
-    input.placeholder = spec.placeholder;
     input.value = state.number;
-    input.setAttribute("aria-describedby", "number-hint");
-    const hint = node("p", "hint", ui("numberHint"));
-    hint.id = "number-hint";
-    hint.hidden = /^\d{0,4}$/.test(state.number);
+    input.setAttribute("aria-describedby", "number-range number-status");
+    const rangeHint = node("p", "hint", `${specimen.min}\u2013${specimen.max}`);
+    rangeHint.id = "number-range";
+    const status = node("p", "hint number-status");
+    status.id = "number-status";
+    status.setAttribute("role", "status");
+    const validYear = value => {
+      const trimmed = value.trim();
+      if (trimmed === "") return true;
+      if (!/^\d{1,4}$/.test(trimmed)) return false;
+      const year = Number(trimmed);
+      return year >= specimen.min && year <= specimen.max;
+    };
+    const syncStatus = () => {
+      status.textContent = validYear(state.number) ? "" : ui("numberRangeError");
+    };
+    syncStatus();
     input.addEventListener("input", () => {
       state.number = input.value;
-      hint.hidden = /^\d{0,4}$/.test(state.number);
+      syncStatus();
     });
-    card.append(label, input, hint);
+    card.append(label, input, rangeHint, status);
   } else if (id === "if") {
     const fieldset = node("fieldset");
     const region = node("div");
@@ -775,6 +840,7 @@ function createCard(specimen) {
 function render() {
   document.documentElement.lang = state.language;
   document.title = ui("brand");
+  updateSkipLink();
   createHeader();
   createHero();
   createIndex();
@@ -850,6 +916,19 @@ async function start() {
         }
       });
     }
+    const skip = document.querySelector(".skip-link");
+    skip?.addEventListener("click", event => {
+      event.preventDefault();
+      const main = document.querySelector("#main");
+      main?.focus();
+      main?.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+    });
+    const handleTip = event => {
+      const trigger = event.target?.closest?.(".header-link, .theme-toggle, #index a");
+      if (trigger) fitTooltip(trigger);
+    };
+    document.addEventListener("pointerover", handleTip);
+    document.addEventListener("focusin", handleTip);
     window.addEventListener("hashchange", () => readHash());
     matchMedia("(max-width: 600px)").addEventListener("change", event => {
       state.device = event.matches ? "phone" : "pc";
