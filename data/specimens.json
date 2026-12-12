@@ -8,7 +8,7 @@
         {"key": "timer", "level": "advanced", "isDefault": false},
         {"key": "locked", "level": "advanced", "isDefault": false}
       ] },
-    {"id": "single", "type": "single", "slType": "Kategorije – en odgovor", "options": 4, "toggles": ["layout"],
+    {"id": "single", "type": "single", "slType": "Kategorije – en odgovor", "options": 5, "toggles": ["layout"],
       "settings": [
         {"key": "layout", "level": "basic", "isDefault": true, "defaultWhen": "vertical", "valueFrom": "layout"},
         {"key": "random", "level": "basic", "isDefault": false},
@@ -17,7 +17,7 @@
         {"key": "preselected", "level": "advanced", "isDefault": false},
         {"key": "results", "level": "advanced", "isDefault": false}
       ] },
-    {"id": "multi", "type": "multi", "slType": "Kategorije – več odgovorov", "options": 5, "note": true, "otherText": true, "toggles": ["layout"],
+    {"id": "multi", "type": "multi", "slType": "Kategorije – več odgovorov", "options": 6, "note": true, "otherText": true, "otherIndex": 4, "exclusiveIndex": 5, "toggles": ["layout"],
       "settings": [
         {"key": "note", "level": "basic", "isDefault": false},
         {"key": "layout", "level": "basic", "isDefault": false, "valueFrom": "layout"},
@@ -42,20 +42,21 @@
         {"key": "disabled", "level": "advanced", "isDefault": false},
         {"key": "hide", "level": "advanced", "isDefault": false}
       ] },
-    {"id": "number", "type": "number", "slType": "Število", "wholeDigits": 4, "decimals": 0, "unit": "none", "toggles": [],
+    {"id": "number", "type": "number", "slType": "Število", "wholeDigits": 4, "decimals": 0, "min": 1906, "max": 2012, "unit": "none", "toggles": [],
       "settings": [
-        {"key": "unit", "level": "basic", "isDefault": false},
         {"key": "places", "level": "basic", "isDefault": false},
-        {"key": "minMax", "level": "basic", "isDefault": false},
+        {"key": "min", "level": "basic", "isDefault": false},
+        {"key": "max", "level": "basic", "isDefault": false},
+        {"key": "displayLimits", "level": "basic", "isDefault": false},
         {"key": "hide", "level": "advanced", "isDefault": false},
         {"key": "timer", "level": "advanced", "isDefault": false},
         {"key": "locked", "level": "advanced", "isDefault": false}
       ] },
     {"id": "if", "type": "condition", "slType": "Pogoj (IF)", "driver": "single", "driverOptions": 5, "toggles": [], "levels": ["basic", "types"],
       "followUps": [
-        {"key": "coffee", "showWhen": 1, "options": 5, "otherText": true},
-        {"key": "tea", "showWhen": 2, "options": 4, "otherText": true},
-        {"key": "water", "showWhen": 3, "options": 4, "otherText": true}
+        {"key": "coffee", "showWhen": 1, "kind": "multi", "options": 4, "otherText": true, "otherIndex": 2, "exclusiveIndex": 3},
+        {"key": "tea", "showWhen": 2, "kind": "single", "options": 5, "otherText": true, "otherIndex": 4},
+        {"key": "water", "showWhen": 3, "kind": "single", "options": 3, "otherText": true, "otherIndex": 2}
       ],
       "settings": [
         {"key": "condition", "level": "basic", "isDefault": false},

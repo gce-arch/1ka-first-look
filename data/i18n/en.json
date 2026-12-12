@@ -22,7 +22,8 @@
     "when": "When to use",
     "settings": "Key 1KA settings",
     "otherInput": "Please specify",
-    "numberHint": "Use at most 4 whole digits and no decimals.",
+    "skip": "Skip to content",
+    "numberRangeError": "Please enter a year between 1906 and 2012.",
     "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
     "newTab": " (opens in a new tab)",
     "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types", "conditions": "https://www.oneclicksurvey.com/d/help/user-guide/edit/questionnaire/conditions" },
@@ -67,7 +68,7 @@
       "what": "Respondents select 1 answer from predefined categories. An \"Other\" category makes it semi-open, and missing values such as \"Don't know\" or \"Not applicable\" can be added.",
       "when": "Mutually exclusive answers: one status, one preference.",
       "stem": "What do you usually drink first thing in the morning?",
-      "options": ["Coffee", "Tea", "Water", "Something else"],
+      "options": ["Coffee", "Tea", "Water", "Something else", "None of the above"],
       "settings": {
         "layout": {
           "nameSl": "Postavitev",
@@ -88,7 +89,7 @@
       "when": "Lists where several answers can apply at once.",
       "stem": "Which of these do you usually do before starting your day?",
       "note": "Several answers possible",
-      "options": ["Shower", "Have breakfast", "Exercise", "Follow the news", "Other (please specify)"],
+      "options": ["Shower", "Have breakfast", "Exercise", "Follow the news", "Other (please specify)", "None of the above"],
       "settings": {
         "note": { "nameSl": "Opomba za respondente", "nameEn": "Note for respondents", "value": "Several answers possible" },
         "layout": {
@@ -107,7 +108,7 @@
       "what": "The most convenient way to show several items that share the same answers: rows are items, columns are answer options.",
       "when": "Rating several aspects on one scale.",
       "stem": "How much do you agree with the following statements?",
-      "rows": ["I slept well last night", "I feel rested right now", "I'm looking forward to today"],
+      "rows": ["I feel rested right now", "I feel calm right now", "I'm looking forward to the rest of my day"],
       "cols": ["Disagree", "Neither agree nor disagree", "Agree"],
       "settings": {
         "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
@@ -142,11 +143,11 @@
       "what": "Used to enter numbers, with an optional unit field and limits (whole digits, decimals, min, max, a warning when exceeded).",
       "when": "Counts, amounts, durations.",
       "stem": "In what year were you born?",
-      "placeholder": "1990",
       "settings": {
-        "unit": { "nameSl": "Polje za enoto", "nameEn": "Unit field", "value": "On right" },
         "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Integer digits / Decimal digits", "value": "4 / 0" },
-        "minMax": { "nameSl": "Min / Max", "nameEn": "Lower limit / Upper limit", "value": "" },
+        "min": { "nameSl": "Min", "nameEn": "Lower limit", "value": "1906" },
+        "max": { "nameSl": "Max", "nameEn": "Upper limit", "value": "2012" },
+        "displayLimits": { "nameSl": "Prikaži meje pri izpolnjevanju", "nameEn": "Display limits", "value": "On" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" },
         "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "None" },
         "locked": { "nameSl": "Zaklenjeno vprašanje za urejanje", "nameEn": "Locked question for editing", "value": "Off" }
@@ -162,18 +163,19 @@
       "revealed": {
         "coffee": {
           "badge": "IF (1) Q1 = [1]",
-          "stem": "How do you usually take your coffee?",
-          "options": ["Black", "With milk", "With sugar", "With milk and sugar", "Other (please specify)"]
+          "stem": "What do you add to your coffee?",
+          "note": "Several answers possible",
+          "options": ["Milk", "Sugar", "Other (please specify)", "None of the above"]
         },
         "tea": {
           "badge": "IF (2) Q1 = [2]",
           "stem": "What kind of tea do you usually drink?",
-          "options": ["Black tea", "Green tea", "Herbal or fruit tea", "Other (please specify)"]
+          "options": ["Black tea", "Green tea", "Herbal tea", "Fruit tea", "Other (please specify)"]
         },
         "water": {
           "badge": "IF (3) Q1 = [3]",
           "stem": "What kind of water do you usually drink?",
-          "options": ["Still", "Sparkling", "Flavored", "Other (please specify)"]
+          "options": ["Still", "Sparkling", "Other (please specify)"]
         }
       },
       "settingsTitle": "Condition settings",
