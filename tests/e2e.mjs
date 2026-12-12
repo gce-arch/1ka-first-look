@@ -1863,6 +1863,197 @@ test("V10", "Zero English leaked in SL mode across all interactive states", THEM
   await s.close();
 });
 
+// ---------- Mark VI ----------
+test("VI1", "Active room tracks bottom (#if) and top (#intro) cleanly", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800, reduced: true });
+  await s.page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await s.page.waitForTimeout(250);
+  eq(await s.page.evaluate(() => [document.querySelector("#index a[aria-current]")?.dataset.room || null, document.querySelector(".room[data-current]")?.id || null]), ["if", "if"], `${theme} bottom active room`);
+  await s.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await s.page.waitForTimeout(250);
+  eq(await s.page.evaluate(() => [document.querySelector("#index a[aria-current]")?.dataset.room || null, document.querySelector(".room[data-current]")?.id || null]), ["intro", "intro"], `${theme} top active room`);
+  await s.close();
+});
+
+test("VI2", "Deep-linked rooms load immediately visible without entrance fade", THEMES, async theme => {
+  for (const [lang, room] of [["en", "grid"], ["sl", "if"]]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "no-preference" });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/${hashFor(lang, theme, room)}`);
+    await page.waitForSelector("#gallery .specimen");
+    const r = await page.evaluate(id => {
+      const el = document.getElementById(id);
+      return {
+        opacity: getComputedStyle(el).opacity,
+        ready: el.classList.contains("entrance-ready"),
+        top: Math.round(el.getBoundingClientRect().top)
+      };
+    }, room);
+    eq([r.opacity, r.ready], ["1", false], `${theme} #${lang}/${room} immediate visibility`);
+    check(Math.abs(r.top) < 60, `${theme} #${lang}/${room} scroll top ${r.top}`);
+    await context.close();
+  }
+});
+
+test("VI3", "Hashchange with theme + room switch preserves answers and avoids scroll race", ["-"], async () => {
+  const s = await open({ hash: "#sl/midnight", w: 1280, h: 800 });
+  await s.page.locator('#single input[value="2"]').check();
+  await s.page.evaluate(() => { location.hash = "#en/grid/omega"; });
+  await s.page.waitForFunction(() => Math.abs(document.getElementById("grid").getBoundingClientRect().top) < 60, null, { timeout: 2500 });
+  const r = await s.page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme || "midnight",
+    lang: document.documentElement.lang,
+    gridTop: Math.round(document.getElementById("grid").getBoundingClientRect().top),
+    single: [...document.querySelectorAll('input[name="single"]')].findIndex(i => i.checked)
+  }));
+  eq([r.theme, r.lang, r.single], ["omega", "en", 2], "hashchange theme, lang, and answer");
+  check(Math.abs(r.gridTop) < 60, `hashchange #en/grid/omega top ${r.gridTop}`);
+  await s.page.locator(".theme-toggle").click();
+  await s.page.locator(".theme-toggle").click();
+  await s.page.waitForTimeout(450);
+  const rapid = await s.page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme || "midnight",
+    pressed: document.querySelector(".theme-toggle").getAttribute("aria-pressed"),
+    omegaActive: Boolean(window.omega?.active),
+    hash: location.hash
+  }));
+  check((rapid.theme === "omega") === (rapid.pressed === "true") && (rapid.theme === "omega") === rapid.omegaActive && rapid.hash === "#en/grid", `rapid double theme toggle ${JSON.stringify(rapid)}`);
+  await s.close();
+});
+
+test("VI4", "Tooltips on header links, theme toggle, and #index rail are never occluded at 390/320", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme), w: 390, h: 844, reduced: true });
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      await s.page.setViewportSize({ width: w, height: h });
+      await s.page.waitForTimeout(40);
+      const count = await s.page.locator(".header-link, .theme-toggle, #index a").count();
+      for (let i = 0; i < count; i++) {
+        const el = s.page.locator(".header-link, .theme-toggle, #index a").nth(i);
+        await el.scrollIntoViewIfNeeded();
+        await el.hover();
+        await s.page.waitForTimeout(30);
+        const hit = await el.evaluate(node => {
+          const tip = node.querySelector(".tip");
+          const r = tip.getBoundingClientRect();
+          const cx = Math.min(Math.max((r.left + r.right) / 2, 1), innerWidth - 1);
+          const cy = Math.min(Math.max((r.top + r.bottom) / 2, 1), innerHeight - 1);
+          tip.style.pointerEvents = "auto";
+          const topEl = document.elementFromPoint(cx, cy);
+          tip.style.pointerEvents = "";
+          return { op: Number(getComputedStyle(tip).opacity), ok: topEl === tip, hit: topEl ? `${topEl.tagName}.${topEl.className}` : "null", label: node.className || node.dataset.room };
+        });
+        check(hit.op >= 0.99 && hit.ok, `${theme} ${lang} ${w} tip occluded: ${JSON.stringify(hit)}`);
+      }
+      await s.page.mouse.move(0, 0);
+    }
+    await s.close();
+  }
+});
+
+test("VI5", "PC grid table on 390/320 wraps cleanly without mid-word breaks or page overflow", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme), w: 390, h: 844, reduced: true });
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      await s.page.setViewportSize({ width: w, height: h });
+      await s.page.waitForTimeout(40);
+      await s.page.locator("#grid .card-top .pill-group button").first().click();
+      await s.page.waitForTimeout(50);
+      const res = await s.page.evaluate(() => {
+        const breaks = [];
+        for (const el of document.querySelectorAll("#grid .grid-table th")) {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            for (const m of node.textContent.matchAll(/[^\s/-]+/gu)) {
+              if (m[0].length < 2) continue;
+              const range = document.createRange();
+              range.setStart(node, m.index);
+              range.setEnd(node, m.index + m[0].length);
+              const tops = [...new Set([...range.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5).map(r => Math.round(r.top)))];
+              if (tops.length > 1) breaks.push(m[0]);
+            }
+          }
+        }
+        return { scroll: document.documentElement.scrollWidth <= innerWidth, breaks };
+      });
+      check(res.scroll, `${theme} ${lang} ${w} page horizontal overflow`);
+      eq(res.breaks, [], `${theme} ${lang} ${w} grid PC mid-word breaks`);
+    }
+    await s.close();
+  }
+});
+
+test("VI6", "Hovering a footer link does not double-dim links in other paragraphs", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800, reduced: true });
+  await s.page.locator("footer p:first-child a").first().scrollIntoViewIfNeeded();
+  await s.page.locator("footer p:first-child a").first().hover();
+  const dims = await s.page.evaluate(() => {
+    const eff = el => {
+      let op = 1, br = 1;
+      for (let n = el; n; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        op *= Number(cs.opacity);
+        for (const m of cs.filter.matchAll(/brightness\(([\d.]+)\)/g)) br *= Number(m[1]);
+      }
+      return { op, br };
+    };
+    return {
+      hovered: eff(document.querySelector("footer p:first-child a")),
+      sameP: eff(document.querySelectorAll("footer p:first-child a")[1]),
+      otherP: eff(document.querySelector("footer p:nth-child(2) a"))
+    };
+  });
+  check(dims.hovered.op >= 0.99 && Math.abs(dims.hovered.br - 1) <= 0.01, `${theme} hovered link ${JSON.stringify(dims.hovered)}`);
+  check(Math.abs(dims.sameP.op - 0.88) <= 0.02 && Math.abs(dims.sameP.br - 0.95) <= 0.02, `${theme} same-p sibling ${JSON.stringify(dims.sameP)}`);
+  check(Math.abs(dims.otherP.op - 0.88) <= 0.02 && Math.abs(dims.otherP.br - 0.95) <= 0.02, `${theme} other-p link ${JSON.stringify(dims.otherP)}`);
+  await s.close();
+});
+
+test("VI7", "Omega live reduced-motion stops starfield and pointerleave clears sheen", ["omega"], async () => {
+  const s = await open({ hash: "#en/omega", w: 1280, h: 800 });
+  check(await s.page.evaluate(() => window.omega?.running === true), "omega running before reduce");
+  await s.page.emulateMedia({ reducedMotion: "reduce" });
+  await s.page.waitForTimeout(250);
+  check(await s.page.evaluate(() => window.omega?.running === false), "omega stopped after live reduce");
+  await s.close();
+
+  const s2 = await open({ hash: "#en/omega", w: 1280, h: 800 });
+  await s2.page.locator("#intro .specimen").hover();
+  await s2.page.waitForTimeout(60);
+  check(await s2.page.evaluate(() => Boolean(document.querySelector("#intro .specimen").style.getPropertyValue("--mx"))), "sheen --mx set on hover");
+  await s2.page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent("pointerleave")));
+  await s2.page.waitForTimeout(50);
+  eq(await s2.page.evaluate(() => document.querySelector("#intro .specimen").style.getPropertyValue("--mx")), "", "sheen --mx cleared on pointerleave");
+  await s2.close();
+});
+
+test("VI8", "Omega mobile language toggle sliding thumb aligns with 2px padding", ["omega"], async () => {
+  const s = await open({ hash: "#en/omega", w: 390, h: 844, reduced: true });
+  const r = await s.page.evaluate(() => {
+    const before = getComputedStyle(document.querySelector(".language-toggle"), "::before");
+    return { top: before.top, left: before.left, width: parseFloat(before.width) };
+  });
+  eq([r.top, r.left], ["2px", "2px"], "mobile language thumb offset");
+  check(Math.abs(r.width - 64) <= 0.5, `mobile language thumb width ${r.width}`);
+  await s.close();
+});
+
+test("VI9", "Document title exists and number input sets aria-invalid when out of range", THEMES, async theme => {
+  const html = readFileSync(join(ROOT, "index.html"), "utf8");
+  check(html.includes("<title>1KA First Look</title>"), "index.html missing <title>");
+  const s = await open({ hash: hashFor("en", theme, "number"), reduced: true });
+  const input = s.page.locator("#number-answer");
+  eq(await input.getAttribute("aria-invalid"), null, `${theme} initial aria-invalid`);
+  await input.fill("1800");
+  eq(await input.getAttribute("aria-invalid"), "true", `${theme} invalid aria-invalid`);
+  await setLang(s.page, "sl");
+  eq(await input.getAttribute("aria-invalid"), "true", `${theme} invalid persists across lang`);
+  await s.page.locator("#number-answer").fill("1990");
+  eq(await s.page.locator("#number-answer").getAttribute("aria-invalid"), null, `${theme} cleared aria-invalid`);
+  await s.close();
+});
+
 // ---------- run ----------
 for (const entry of tests) {
   if (FILTER && !FILTER.split(",").includes(entry.id)) continue;

@@ -95,6 +95,7 @@
   }
 
   function frame(time) {
+    if (reduce.matches || watch?.matches) { sync(); return; }
     raf = requestAnimationFrame(frame);
     stats.frames++;
     px += (tx - px) * 0.06;
@@ -103,7 +104,7 @@
   }
 
   function run() {
-    if (!stats.active || reduce.matches || document.hidden || raf) return;
+    if (!stats.active || reduce.matches || watch?.matches || document.hidden || raf) return;
     stats.running = true;
     raf = requestAnimationFrame(frame);
   }
@@ -116,7 +117,7 @@
   function sync() {
     halt();
     if (!stats.active) return;
-    if (reduce.matches) { px = py = 0; draw(0); } else run();
+    if (reduce.matches || watch?.matches) { px = py = 0; draw(0); } else run();
   }
 
   function onVisibility() {
@@ -132,21 +133,29 @@
 
   function placeSheen() {
     paneFrame = 0;
+    if (pane && !pane.isConnected) pane = null;
     if (pane && pane !== hit?.pane) { pane.style.removeProperty("--mx"); pane.style.removeProperty("--my"); }
     pane = hit?.pane || null;
-    if (!pane || reduce.matches) return;
+    if (!pane || reduce.matches || watch?.matches) return;
     const rect = pane.getBoundingClientRect();
     pane.style.setProperty("--mx", `${hit.x - rect.left}px`);
     pane.style.setProperty("--my", `${hit.y - rect.top}px`);
   }
 
   function onPointer(event) {
-    if (!reduce.matches) {
+    if (!reduce.matches && !watch?.matches) {
       tx = (event.clientX / width - 0.5) * 2;
       ty = (event.clientY / height - 0.5) * 2;
     }
     hit = { pane: event.target.closest?.(PANES), x: event.clientX, y: event.clientY };
     if (!paneFrame) paneFrame = requestAnimationFrame(placeSheen);
+  }
+
+  function onPointerLeave() {
+    if (paneFrame) { cancelAnimationFrame(paneFrame); paneFrame = 0; }
+    if (pane) { pane.style.removeProperty("--mx"); pane.style.removeProperty("--my"); }
+    pane = hit = null;
+    tx = ty = 0;
   }
 
   function on() {
@@ -161,7 +170,10 @@
     addEventListener("resize", onResize);
     addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
-    if (hover.matches) document.addEventListener("pointermove", onPointer, { passive: true });
+    if (hover.matches) {
+      document.addEventListener("pointermove", onPointer, { passive: true });
+      root.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    }
     sync();
   }
 
@@ -176,6 +188,7 @@
     removeEventListener("scroll", onScroll);
     document.removeEventListener("visibilitychange", onVisibility);
     document.removeEventListener("pointermove", onPointer);
+    root.removeEventListener("pointerleave", onPointerLeave);
     watch.removeEventListener("change", sync);
     pane?.style.removeProperty("--mx");
     pane?.style.removeProperty("--my");

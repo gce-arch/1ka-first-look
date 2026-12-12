@@ -131,11 +131,13 @@ function setTheme(theme, animate = true) {
   refreshLinks();
   paintThemeButton();
   const apply = () => {
-    if (theme === "omega") document.documentElement.dataset.theme = "omega";
+    const current = state.theme;
+    if (current === "omega") document.documentElement.dataset.theme = "omega";
     else delete document.documentElement.dataset.theme;
-    document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }));
+    document.dispatchEvent(new CustomEvent("themechange", { detail: { theme: current } }));
     // omega.js starts itself on load when the theme is already Omega; Midnight never fetches it
-    if (theme === "omega") loadOmega();
+    if (current === "omega") loadOmega();
+    fitTooltip(document.querySelector(".theme-toggle"));
   };
   if (animate && document.startViewTransition && !reducedMotion.matches) document.startViewTransition(apply);
   else apply();
@@ -429,9 +431,28 @@ function setCurrent(id) {
 function observeRooms() {
   roomObserver?.disconnect();
   if (!("IntersectionObserver" in window)) return;
+  const visible = new Map();
   roomObserver = new IntersectionObserver(entries => {
-    for (const entry of entries) if (entry.isIntersecting) setCurrent(entry.target.id);
-  }, { rootMargin: "-45% 0px -45% 0px" });
+    const mid = innerHeight / 2;
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        const b = entry.boundingClientRect;
+        visible.set(entry.target.id, {
+          h: entry.intersectionRect.height,
+          d: Math.abs((b.top + b.bottom) / 2 - mid)
+        });
+      } else {
+        visible.delete(entry.target.id);
+      }
+    }
+    let bestId = "", bestH = 0, bestD = Infinity;
+    for (const [id, info] of visible) {
+      if (info.h > bestH + 4 || (Math.abs(info.h - bestH) <= 4 && info.d < bestD)) {
+        bestId = id; bestH = info.h; bestD = info.d;
+      }
+    }
+    if (bestId && bestId !== currentRoom) setCurrent(bestId);
+  }, { threshold: [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1] });
   for (const room of document.querySelectorAll(".room")) roomObserver.observe(room);
 }
 
@@ -779,7 +800,10 @@ function createQuestion(specimen, card) {
       return year >= specimen.min && year <= specimen.max;
     };
     const syncStatus = () => {
-      status.textContent = validYear(state.number) ? "" : ui("numberRangeError");
+      const valid = validYear(state.number);
+      status.textContent = valid ? "" : ui("numberRangeError");
+      if (valid) input.removeAttribute("aria-invalid");
+      else input.setAttribute("aria-invalid", "true");
     };
     syncStatus();
     input.addEventListener("input", () => {
@@ -882,11 +906,17 @@ function readHash(instant = false) {
   if (!parsed) return;
   const languageChanged = state.language !== parsed.language;
   state.language = parsed.language;
-  setTheme(parsed.theme);
+  setTheme(parsed.theme, !instant && !languageChanged && !parsed.room);
   if (languageChanged) render();
   if (parsed.room) {
-    setCurrent(parsed.room);
-    document.getElementById(parsed.room)?.scrollIntoView(instant ? { behavior: "instant" } : undefined);
+    const target = document.getElementById(parsed.room);
+    if (target) {
+      observer?.unobserve(target);
+      target.classList.remove("entrance-ready", "entrance-visible");
+      target.style.removeProperty("transition-delay");
+      setCurrent(parsed.room);
+      target.scrollIntoView(instant ? { behavior: "instant" } : undefined);
+    }
   }
 }
 
@@ -931,8 +961,8 @@ async function start() {
     document.addEventListener("focusin", handleTip);
     window.addEventListener("hashchange", () => readHash());
     matchMedia("(max-width: 600px)").addEventListener("change", event => {
-      state.device = event.matches ? "phone" : "pc";
-      refreshGrid();
+      const next = event.matches ? "phone" : "pc";
+      if (state.device !== next) { state.device = next; refreshGrid(); }
     });
   } catch (error) {
     console.error("Could not load local gallery data.", error);
