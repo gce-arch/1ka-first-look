@@ -75,12 +75,22 @@ function focusKey(element, key) {
   return element;
 }
 
-function parseHash(hash = location.hash) {
+let slRaw;
+let slPromise;
+let langSeq = 0;
+
+function hashParts(hash = location.hash) {
   const match = hash.match(/^#(en|sl)(?:\/([a-z]+))?(?:\/(omega|midnight))?$/);
   if (!match) return null;
-  let [, language, room, theme] = match;
+  let [, language, room = "", theme = ""] = match;
   if ((room === "omega" || room === "midnight") && !theme) { theme = room; room = ""; }
-  return { language, room: data.specimens.some(item => item.id === room) ? room : "", theme: theme || defaultTheme };
+  return { language, room, theme: theme || defaultTheme };
+}
+
+function parseHash(hash = location.hash) {
+  const parts = hashParts(hash);
+  if (!parts) return null;
+  return { language: parts.language, room: data.specimens.some(item => item.id === parts.room) ? parts.room : "", theme: parts.theme };
 }
 
 function hashFor(room) {
@@ -95,8 +105,34 @@ function refreshLinks() {
   for (const link of document.querySelectorAll("a[data-room]")) link.setAttribute("href", hashFor(link.dataset.room));
 }
 
-function switchLanguage(language) {
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Local data request failed: ${response.status}`);
+  return response.json();
+}
+
+function ensureLanguage(lang) {
+  if (lang !== "sl" || locales?.sl) return null;
+  if (slRaw) {
+    locales.sl = translationWithFallback(locales.en, slRaw);
+    return null;
+  }
+  if (!slPromise) {
+    slPromise = fetchJson("data/i18n/sl.json").then(raw => { slRaw = raw; return raw; }).catch(error => { slPromise = null; throw error; });
+  }
+  return slPromise.then(raw => {
+    locales.sl ??= translationWithFallback(locales.en, raw);
+  });
+}
+
+async function switchLanguage(language) {
+  const seq = ++langSeq;
   if (state.language === language) return;
+  const pending = ensureLanguage(language);
+  if (pending) {
+    await pending;
+    if (seq !== langSeq) return;
+  }
   state.language = language;
   setHash(parseHash()?.room || "");
   render();
@@ -121,7 +157,7 @@ function paintThemeButton(button = document.querySelector(".theme-toggle")) {
   button.setAttribute("aria-pressed", String(state.theme === "omega"));
   const tip = button.querySelector(".tip");
   if (tip) tip.textContent = themeControlLabel();
-  fitTooltip(button);
+  if (button.matches(":hover, :focus-visible")) fitTooltip(button);
 }
 
 function setTheme(theme, animate = true) {
@@ -137,7 +173,8 @@ function setTheme(theme, animate = true) {
     document.dispatchEvent(new CustomEvent("themechange", { detail: { theme: current } }));
     // omega.js starts itself on load when the theme is already Omega; Midnight never fetches it
     if (current === "omega") loadOmega();
-    fitTooltip(document.querySelector(".theme-toggle"));
+    const button = document.querySelector(".theme-toggle");
+    if (button?.matches(":hover, :focus-visible")) fitTooltip(button);
   };
   if (animate && document.startViewTransition && !reducedMotion.matches) document.startViewTransition(apply);
   else apply();
@@ -166,14 +203,18 @@ function updateToggle(group, active, prefix) {
 function moveElements(before, after, duration) {
   const oldRects = new Map([...before.querySelectorAll("[data-flip]")].map(item => [item.dataset.flip, item.getBoundingClientRect()]));
   return () => {
+    const pairs = [];
     for (const item of after.querySelectorAll("[data-flip]")) {
       const old = oldRects.get(item.dataset.flip);
-      if (!old) continue;
-      const current = item.getBoundingClientRect();
-      const frames = reducedMotion.matches
+      if (old) pairs.push([item, old, item.getBoundingClientRect()]);
+    }
+    const reduce = reducedMotion.matches;
+    const timing = { duration: reduce ? 100 : duration, easing: "cubic-bezier(.2,.8,.2,1)" };
+    for (const [item, old, current] of pairs) {
+      const frames = reduce
         ? [{ opacity: 0 }, { opacity: 1 }]
         : [{ transform: `translate(${old.left - current.left}px, ${old.top - current.top}px)`, opacity: 0.65 }, { transform: "translate(0, 0)", opacity: 1 }];
-      item.animate(frames, { duration: reducedMotion.matches ? 100 : duration, easing: "cubic-bezier(.2,.8,.2,1)" });
+      item.animate(frames, timing);
     }
   };
 }
@@ -284,25 +325,44 @@ function siFlag() {
   };
 }
 
+let cachedThemeGlyph;
+const cachedFlags = {};
+const cachedRoomIcons = {};
+
+function flagSvg(code) {
+  if (!cachedFlags[code]) {
+    const art = code === "en" ? usFlag() : siFlag();
+    const mark = svg(art.shapes, art.viewBox, art.attributes);
+    mark.setAttribute("preserveAspectRatio", art.preserveAspectRatio);
+    mark.setAttribute("shape-rendering", "geometricPrecision");
+    mark.classList.add("flag", `flag-${code}`);
+    cachedFlags[code] = mark;
+  }
+  return cachedFlags[code].cloneNode(true);
+}
+
 // Classic artist's palette: currentColor kidney outline with edge notch and thumb hole, plus four colored paint dots.
 function themeGlyph() {
-  const mark = svg([
-    ["path", {
-      d: "M12 3C17.5 3 21.4 6.1 21.4 10.2C21.4 11.7 20.4 12.2 19 12.6C17.4 13 17.3 14.3 18.6 15.1C19.9 15.9 20.5 17.1 19.8 18.6C18.8 20.4 15.8 21 12.2 21C6.5 21 2.6 17.1 2.6 12C2.6 6.8 6.6 3 12 3Z",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": "1.6",
-      "stroke-linejoin": "round",
-      "stroke-linecap": "round"
-    }],
-    ["circle", { cx: "14.2", cy: "16.5", r: "1.7", fill: "none", stroke: "currentColor", "stroke-width": "1.5" }],
-    ["circle", { cx: "6.7", cy: "13.8", r: "1.45", fill: "#FF6B6B", stroke: "none" }],
-    ["circle", { cx: "7.7", cy: "8.8", r: "1.45", fill: "#FFD166", stroke: "none" }],
-    ["circle", { cx: "12.3", cy: "6.9", r: "1.45", fill: "#2DD4BF", stroke: "none" }],
-    ["circle", { cx: "16.9", cy: "8.9", r: "1.45", fill: "#B794F4", stroke: "none" }]
-  ], "0 0 24 24", { "shape-rendering": "geometricPrecision" });
-  mark.classList.add("theme-glyph");
-  return mark;
+  if (!cachedThemeGlyph) {
+    const mark = svg([
+      ["path", {
+        d: "M12 3C17.5 3 21.4 6.1 21.4 10.2C21.4 11.7 20.4 12.2 19 12.6C17.4 13 17.3 14.3 18.6 15.1C19.9 15.9 20.5 17.1 19.8 18.6C18.8 20.4 15.8 21 12.2 21C6.5 21 2.6 17.1 2.6 12C2.6 6.8 6.6 3 12 3Z",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linejoin": "round",
+        "stroke-linecap": "round"
+      }],
+      ["circle", { cx: "14.2", cy: "16.5", r: "1.7", fill: "none", stroke: "currentColor", "stroke-width": "1.5" }],
+      ["circle", { cx: "6.7", cy: "13.8", r: "1.45", fill: "#FF6B6B", stroke: "none" }],
+      ["circle", { cx: "7.7", cy: "8.8", r: "1.45", fill: "#FFD166", stroke: "none" }],
+      ["circle", { cx: "12.3", cy: "6.9", r: "1.45", fill: "#2DD4BF", stroke: "none" }],
+      ["circle", { cx: "16.9", cy: "8.9", r: "1.45", fill: "#B794F4", stroke: "none" }]
+    ], "0 0 24 24", { "shape-rendering": "geometricPrecision" });
+    mark.classList.add("theme-glyph");
+    cachedThemeGlyph = mark;
+  }
+  return cachedThemeGlyph.cloneNode(true);
 }
 
 const ROOM_ICONS = {
@@ -314,6 +374,10 @@ const ROOM_ICONS = {
   number: [path("M3.2 9.6l2.4-2.1v9M3.4 16.5h4.2"), path("M9.6 9.4a2.4 2.4 0 0 1 4.3 1.4c0 1.8-4.3 3.6-4.3 5.7h4.5"), path("M16.4 8.6a2.3 2.3 0 0 1 3.8 1.3c0 1.3-1.2 2-2.4 2 1.3 0 2.6.7 2.6 2.1a2.5 2.5 0 0 1-4.1 1.5")],
   if: [path("M12 21v-6.5M12 14.5c0-3-5-3-5-7M12 14.5c0-3 5-3 5-7"), circle(7, 6, 1.5, true), path("M14.5 9.2L17 6.6l2.5 2.6")]
 };
+
+function roomIcon(id) {
+  return (cachedRoomIcons[id] ??= svg(ROOM_ICONS[id])).cloneNode(true);
+}
 
 function updateSkipLink() {
   const skip = document.querySelector(".skip-link");
@@ -348,16 +412,11 @@ function createHeader() {
     const code = button.dataset.focus.slice("language-".length);
     button.setAttribute("aria-label", LANG_LABELS[code]);
     button.setAttribute("lang", code);
-    const art = code === "en" ? usFlag() : siFlag();
-    const flag = svg(art.shapes, art.viewBox, art.attributes);
-    flag.setAttribute("preserveAspectRatio", art.preserveAspectRatio);
-    flag.setAttribute("shape-rendering", "geometricPrecision");
-    flag.classList.add("flag", `flag-${code}`);
     const face = node("span", "lang-face");
     const sub = node("span", "lang-sub", FLAG_CODES[code]);
     sub.setAttribute("aria-hidden", "true");
     face.append(node("span", "lang-code", button.textContent), sub);
-    button.replaceChildren(flag, face);
+    button.replaceChildren(flagSvg(code), face);
   }
   languages.classList.add("language-toggle");
   const themeButton = focusKey(node("button", "theme-toggle"), "theme");
@@ -412,7 +471,7 @@ function createIndex() {
     link.setAttribute("aria-label", name);
     const tip = node("span", "tip", name);
     tip.setAttribute("aria-hidden", "true");
-    link.append(svg(ROOM_ICONS[specimen.id]), tip);
+    link.append(roomIcon(specimen.id), tip);
     if (specimen.id === currentRoom) link.setAttribute("aria-current", "true");
     link.addEventListener("click", event => navigate(event, specimen.id));
     nav.append(link);
@@ -452,7 +511,7 @@ function observeRooms() {
       }
     }
     if (bestId && bestId !== currentRoom) setCurrent(bestId);
-  }, { threshold: [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1] });
+  }, { threshold: [0, 0.35, 0.7, 1] });
   for (const room of document.querySelectorAll(".room")) roomObserver.observe(room);
 }
 
@@ -884,25 +943,32 @@ function render() {
       }
     }, { threshold: 0 });
   }
-  data.specimens.forEach(specimen => {
+  const fragment = document.createDocumentFragment();
+  const rooms = data.specimens.map(specimen => {
     const room = node("section", "room");
     room.id = specimen.id;
     const stage = node("div", "room-stage");
     stage.append(createCard(specimen));
     room.setAttribute("aria-labelledby", `${specimen.id}-title`);
     room.append(stage, createInfo(specimen));
-    gallery.append(room);
-    if (observer && room.getBoundingClientRect().top > innerHeight) {
+    fragment.append(room);
+    return room;
+  });
+  gallery.replaceChildren(fragment);
+  if (observer) {
+    const below = scrollY === 0 && innerHeight <= 1050
+      ? rooms.slice(1)
+      : rooms.filter(room => room.getBoundingClientRect().top > innerHeight);
+    for (const room of below) {
       room.classList.add("entrance-ready");
       observer.observe(room);
     }
-  });
+  }
   setCurrent(currentRoom);
   observeRooms();
 }
 
-function readHash(instant = false) {
-  const parsed = parseHash();
+function applyHash(parsed, instant = false) {
   if (!parsed) return;
   const languageChanged = state.language !== parsed.language;
   state.language = parsed.language;
@@ -920,29 +986,53 @@ function readHash(instant = false) {
   }
 }
 
+function readHash(instant = false) {
+  const parsed = parseHash();
+  if (!parsed) return;
+  const pending = ensureLanguage(parsed.language);
+  if (pending) return pending.then(() => applyHash(parseHash(), instant));
+  applyHash(parsed, instant);
+}
+
 async function start() {
   try {
-    async function read(response) {
-      if (!response.ok) throw new Error(`Local data request failed: ${response.status}`);
-      return response.json();
+    const boot = hashParts();
+    const bootTheme = boot?.theme || defaultTheme;
+    const bootLang = boot?.language || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
+    if (bootLang === "sl") {
+      const [en, sl, specimens] = await Promise.all([
+        fetchJson("data/i18n/en.json"),
+        fetchJson("data/i18n/sl.json"),
+        fetchJson("data/specimens.json")
+      ]);
+      slRaw = sl;
+      locales = { en, sl: translationWithFallback(en, sl) };
+      data = specimens;
+    } else {
+      const [en, specimens] = await Promise.all([
+        fetchJson("data/i18n/en.json"),
+        fetchJson("data/specimens.json")
+      ]);
+      locales = { en };
+      data = specimens;
     }
-    const [en, sl, specimens] = await Promise.all([
-      fetch("data/i18n/en.json").then(read),
-      fetch("data/i18n/sl.json").then(read),
-      fetch("data/specimens.json").then(read)
-    ]);
-    locales = { en, sl: translationWithFallback(en, sl) };
-    data = specimens;
-    const parsed = parseHash();
-    state.language = parsed?.language || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
-    setTheme(parsed?.theme || defaultTheme, false);
+    state.language = bootLang;
+    setTheme(bootTheme, false);
     render();
     readHash(true);
-    if (parsed?.room) {
+    if (bootLang === "en" && !slPromise) {
+      setTimeout(() => {
+        if (!slRaw && !slPromise) {
+          slPromise = fetchJson("data/i18n/sl.json").then(raw => { slRaw = raw; return raw; }).catch(() => { slPromise = null; });
+        }
+      }, 500);
+    }
+    const initialRoom = parseHash()?.room;
+    if (initialRoom) {
       const y = scrollY;
       document.fonts?.ready.then(() => {
-        if (parseHash()?.room === parsed.room && Math.abs(scrollY - y) < 4) {
-          document.getElementById(parsed.room)?.scrollIntoView({ behavior: "instant" });
+        if (parseHash()?.room === initialRoom && Math.abs(scrollY - y) < 4) {
+          document.getElementById(initialRoom)?.scrollIntoView({ behavior: "instant" });
         }
       });
     }
