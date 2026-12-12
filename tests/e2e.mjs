@@ -798,21 +798,30 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
     const flag = button.querySelector("svg.flag");
     const rects = [...flag.querySelectorAll("rect")].map(rect => rect.getAttribute("fill"));
     const paths = [...flag.querySelectorAll("path")].map(path => path.getAttribute("fill"));
+    const bands = [...flag.querySelectorAll(":scope > path")].map(path => path.getAttribute("fill"));
+    const coatGroup = flag.querySelector("g");
+    const uses = coatGroup ? [...coatGroup.querySelectorAll("use")].map(use => use.getAttribute("xlink:href") || use.getAttribute("href")) : [];
+    const coatPaths = coatGroup ? [...coatGroup.querySelectorAll("path")].map(path => ({ id: path.id || null, fill: path.getAttribute("fill") })) : [];
     const btnBox = button.getBoundingClientRect();
     const flagBox = flag.getBoundingClientRect();
     const faceBox = button.querySelector(".lang-face").getBoundingClientRect();
     const glass = getComputedStyle(button, "::before");
     const canton = flag.querySelector('rect[fill="#002147"]')?.getBoundingClientRect() || null;
     const stripes = [...flag.querySelectorAll('rect[fill="#BB133E"]')].map(rect => rect.getBoundingClientRect());
-    const coat = [...flag.querySelectorAll("path")].map(path => path.getBoundingClientRect());
+    const coatBox = coatGroup?.getBoundingClientRect() || null;
     return {
       name: button.querySelector(".lang-code").textContent,
       sub: button.querySelector(".lang-sub").textContent,
       subHidden: button.querySelector(".lang-sub").getAttribute("aria-hidden"),
       flag: flag.getAttribute("shape-rendering"),
+      viewBox: flag.getAttribute("viewBox"),
+      rootFill: flag.getAttribute("fill"),
+      radius: getComputedStyle(button).borderRadius,
       fills: rects,
+      bands,
+      uses,
+      coatPaths,
       stars: paths.filter(fill => fill === "#FFFFFF").length,
-      gold: paths.filter(fill => fill === "#FFE600").length,
       below: button.querySelector(".lang-sub").getBoundingClientRect().top >= button.querySelector(".lang-code").getBoundingClientRect().bottom - 1,
       text: button.textContent,
       kids: [...button.children].map(child => child.className.baseVal || child.className),
@@ -822,13 +831,14 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
       glass: { blur: glass.backdropFilter, shadow: glass.boxShadow, bg: glass.backgroundImage },
       canton: canton ? { left: canton.left, top: canton.top, width: canton.width } : null,
       stripesRight: stripes.map(rect => rect.right),
-      coat: coat.length ? { left: Math.min(...coat.map(r => r.left)), right: Math.max(...coat.map(r => r.right)), top: Math.min(...coat.map(r => r.top)), bottom: Math.max(...coat.map(r => r.bottom)) } : null
+      coat: coatBox ? { left: coatBox.left, right: coatBox.right, top: coatBox.top, bottom: coatBox.bottom } : null
     };
   }));
   eq(info.map(item => [item.name, item.sub, item.subHidden, item.below]), [["EN", "US", "true", true], ["SL", "SI", "true", true]], "button structure");
   eq(info.map(item => item.kids), [["flag flag-en", "lang-face"], ["flag flag-sl", "lang-face"]], "identical structure");
   eq(info.map(item => item.flag), ["geometricPrecision", "geometricPrecision"], "crisp vectors");
   for (const item of info) {
+    check(Math.abs(item.btnBox.width - 64) <= 0.5 && Math.abs(item.btnBox.height - 44) <= 0.5 && item.radius === "8px", `button size/radius ${JSON.stringify({ w: item.btnBox.width, h: item.btnBox.height, r: item.radius })}`);
     check(Math.abs(item.flagBox.width - item.btnBox.width) <= 1 && Math.abs(item.flagBox.height - item.btnBox.height) <= 1, `flag fits button ${JSON.stringify(item)}`);
     check(item.glass.blur === "none" && item.glass.shadow !== "none" && item.glass.bg.includes("linear-gradient"), `language glass without blur ${JSON.stringify(item.glass)}`);
   }
@@ -836,16 +846,18 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
   eq(info[0].fills.filter(fill => fill === "#FFFFFF").length, 6, "six white stripes");
   eq(info[0].fills.at(-1), "#002147", "blue canton over the stripes");
   eq(info[0].stars, 50, "fifty stars");
-  check(info[0].canton && info[0].canton.width < info[0].btnBox.width * 0.5 && info[0].canton.left >= info[0].btnBox.left - 1 && info[0].canton.top >= info[0].btnBox.top - 1, `EN canton visible ${JSON.stringify(info[0].canton)}`);
+  check(info[0].canton && info[0].canton.width < info[0].btnBox.width * 0.6 && info[0].canton.left >= info[0].btnBox.left - 1 && info[0].canton.top >= info[0].btnBox.top - 1, `EN canton visible ${JSON.stringify(info[0].canton)}`);
   check(info[0].stripesRight.every(right => right >= info[0].btnBox.right - 1), `EN stripes full width ${JSON.stringify(info[0].stripesRight)}`);
-  eq(info[1].fills, ["#FFFFFF", "#005CE6", "#FF0000"], "SL bands");
-  eq(info[1].gold, 3, "three gold stars");
-  check(info[1].coat && info[1].coat.left >= info[1].btnBox.left + 4 && info[1].coat.top >= info[1].btnBox.top + 2 && info[1].coat.bottom <= info[1].btnBox.bottom - 2 && info[1].coat.right <= info[1].faceLeft + 1, `SL coat of arms uncropped and clear of plate ${JSON.stringify(info[1].coat)} vs ${info[1].faceLeft}`);
+  eq([info[1].viewBox, info[1].rootFill], ["0 0 240 120", "#00f"], "SL Wikimedia viewBox and root fill");
+  eq(info[1].bands, ["red", null, "#fff"], "SL Wikimedia bands");
+  eq(info[1].uses, ["#a", "#a", "#b"], "SL Wikimedia star and wave clones");
+  eq(info[1].coatPaths, [{ id: null, fill: null }, { id: "a", fill: "#ff0" }, { id: null, fill: "#fff" }, { id: "b", fill: null }, { id: null, fill: "red" }], "SL Wikimedia coat of arms paths");
+  check(info[1].coat && info[1].coat.left >= info[1].btnBox.left + 3 && info[1].coat.top >= info[1].btnBox.top + 2 && info[1].coat.bottom <= info[1].btnBox.bottom - 2 && info[1].coat.right <= info[1].faceLeft - 1, `SL coat of arms uncropped and clear of plate ${JSON.stringify(info[1].coat)} vs ${info[1].faceLeft}`);
   const platesAt = () => s.page.evaluate(() => {
     const plates = [...document.querySelectorAll(".language-toggle button")].map(button => {
       const box = button.getBoundingClientRect();
       const face = button.querySelector(".lang-face").getBoundingClientRect();
-      return { w: face.width, h: face.height, dx: (face.left + face.right) / 2 - (box.left + box.right) / 2, dy: (face.top + face.bottom) / 2 - (box.top + box.bottom) / 2, bw: box.width, bh: box.height };
+      return { w: face.width, h: face.height, dx: (face.left + face.right) / 2 - (box.left + box.right) / 2, dy: (face.top + face.bottom) / 2 - (box.top + box.bottom) / 2, bw: box.width, bh: box.height, r: getComputedStyle(button).borderRadius };
     });
     return { plates, scroll: document.documentElement.scrollWidth <= innerWidth };
   });
@@ -854,7 +866,7 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
     check(Math.abs(enPlate.w - slPlate.w) <= 0.5 && Math.abs(enPlate.h - slPlate.h) <= 0.5, `${where} plate size ${enPlate.w}x${enPlate.h} vs ${slPlate.w}x${slPlate.h}`);
     check(Math.abs(enPlate.dx - slPlate.dx) <= 0.5 && Math.abs(enPlate.dy - slPlate.dy) <= 0.5, `${where} plate offset ${JSON.stringify(reading.plates)}`);
     check(Math.abs(enPlate.dx) <= 0.5 && Math.abs(enPlate.dy) <= 0.5 && Math.abs(slPlate.dx) <= 0.5 && Math.abs(slPlate.dy) <= 0.5, `${where} plates centered ${JSON.stringify(reading.plates)}`);
-    check(Math.abs(enPlate.bw - slPlate.bw) <= 0.5 && Math.abs(enPlate.bh - slPlate.bh) <= 0.5 && reading.scroll, `${where} buttons ${JSON.stringify(reading.plates)}`);
+    check(Math.abs(enPlate.bw - 64) <= 0.5 && Math.abs(enPlate.bh - 44) <= 0.5 && Math.abs(slPlate.bw - 64) <= 0.5 && Math.abs(slPlate.bh - 44) <= 0.5 && enPlate.r === "8px" && slPlate.r === "8px" && reading.scroll, `${where} buttons ${JSON.stringify(reading.plates)}`);
   };
   samePlates("1440", await platesAt());
   check(!/[^\x20-\x7E]/.test(info.map(item => item.text).join("")), "emoji or non-ASCII in button text");

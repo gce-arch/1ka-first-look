@@ -24,6 +24,7 @@ let observer;
 let roomObserver;
 let currentRoom = "";
 const SVG_NS = "http://www.w3.org/2000/svg";
+const XLINK_NS = "http://www.w3.org/1999/xlink";
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 // Omega needs backdrop-filter; without it a link with no theme segment opens Midnight
 const supportsBackdrop = CSS.supports("backdrop-filter", "blur(1px)") || CSS.supports("-webkit-backdrop-filter", "blur(1px)");
@@ -175,16 +176,27 @@ function moveElements(before, after, duration) {
   };
 }
 
-function svg(shapes, viewBox = "0 0 24 24") {
+function svgNode([tag, attributes = {}, children]) {
+  const shape = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "xlink:href") {
+      shape.setAttributeNS(XLINK_NS, name, value);
+      shape.setAttribute("href", value);
+    } else {
+      shape.setAttribute(name, value);
+    }
+  }
+  if (children) for (const child of children) shape.append(svgNode(child));
+  return shape;
+}
+
+function svg(shapes, viewBox = "0 0 24 24", attributes = {}) {
   const root = document.createElementNS(SVG_NS, "svg");
   root.setAttribute("viewBox", viewBox);
   root.setAttribute("aria-hidden", "true");
   root.setAttribute("focusable", "false");
-  for (const [tag, attributes] of shapes) {
-    const shape = document.createElementNS(SVG_NS, tag);
-    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, value);
-    root.append(shape);
-  }
+  for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value);
+  for (const entry of shapes) root.append(svgNode(entry));
   return root;
 }
 
@@ -204,15 +216,10 @@ function headerGlyph(key) {
   return glyph;
 }
 
-// Official flag geometry, drawn in code. US: Executive Order 10834 (hoist 1, fly 1.9).
-// Slovenia: 1:2 tricolor, coat of arms centered on the white/blue boundary, one quarter of the length from the hoist, height one third of the flag.
-// Colors: Old Glory Red #BB133E and Old Glory Blue #002147 (US Embassy). Slovenian CMYK from gov.si
-// (blue C100 M60 Y0 K10, red M100 Y100, gold M10 Y100) converted to #005CE6, #FF0000, #FFE600.
+// US flag geometry, drawn in code: Executive Order 10834 (hoist 1, fly 1.9).
+// Colors: Old Glory Red #BB133E and Old Glory Blue #002147 (US Embassy).
 const US_RED = "#BB133E";
 const US_BLUE = "#002147";
-const SI_BLUE = "#005CE6";
-const SI_RED = "#FF0000";
-const SI_GOLD = "#FFE600";
 const FLAG_CODES = { en: "US", sl: "SI" };
 
 function starPoints(cx, cy, outer, inner, points) {
@@ -248,51 +255,32 @@ function usFlag() {
       shapes.push(["path", { d: starPoints(x, y, outer, outer * 0.381966, 5), fill: "#FFFFFF" }]);
     }
   }
-  return { viewBox: `0 0 ${fly} ${hoist}`, shapes };
+  return { viewBox: `0 0 ${fly} ${hoist}`, preserveAspectRatio: "xMinYMid slice", shapes };
 }
 
+// Public domain SVG "Flag of Slovenia" from Wikimedia Commons (File:Flag_of_Slovenia.svg),
+// copied inline with original paths, colors, and proportions unchanged.
 function siFlag() {
-  const fly = 600;
-  const hoist = 300;
-  const band = hoist / 3;
-  const shapes = [
-    ["rect", { x: 0, y: 0, width: fly, height: (band + 0.4).toFixed(2), fill: "#FFFFFF" }],
-    ["rect", { x: 0, y: band.toFixed(2), width: fly, height: (band + 0.4).toFixed(2), fill: SI_BLUE }],
-    ["rect", { x: 0, y: (band * 2).toFixed(2), width: fly, height: (band + 0.4).toFixed(2), fill: SI_RED }]
-  ];
-  // Local shield is 80 wide and 94 tall. Scaled height is one band. Center on the white/blue
-  // boundary, a quarter of the fly from the hoist. y grows downward.
-  const scale = band / 94;
-  const ox = fly / 4 - 40 * scale;
-  const oy = band - 47 * scale;
-  const P = (x, y) => `${(ox + x * scale).toFixed(2)} ${(oy + y * scale).toFixed(2)}`;
-  const line = points => points.map(([x, y]) => P(x, y)).join("L");
-  const cubic = points => points.map(([x, y]) => P(x, y)).join(" ");
-  shapes.push(["path", {
-    d: `M${P(8, 14)}C${cubic([[8, 8], [24, 2], [40, 2]])}C${cubic([[56, 2], [72, 8], [72, 14]])}C${cubic([[78, 30], [76, 48], [68, 64]])}C${cubic([[60, 80], [48, 92], [40, 94]])}C${cubic([[32, 92], [20, 80], [12, 64]])}C${cubic([[4, 48], [2, 30], [8, 14]])}Z`,
-    fill: SI_RED
-  }]);
-  shapes.push(["path", {
-    d: `M${P(12, 17)}C${cubic([[12, 12], [26, 7], [40, 7]])}C${cubic([[54, 7], [68, 12], [68, 17]])}C${cubic([[73, 31], [71, 47], [64, 62]])}C${cubic([[57, 76], [47, 86], [40, 88]])}C${cubic([[33, 86], [23, 76], [16, 62]])}C${cubic([[9, 47], [7, 31], [12, 17]])}Z`,
-    fill: SI_BLUE
-  }]);
-  shapes.push(["path", {
-    d: `M${line([[22, 70], [30, 47], [36, 55], [40, 26], [44, 55], [50, 47], [58, 70]])}Q${P(40, 84)} ${P(22, 70)}Z`,
-    fill: "#FFFFFF"
-  }]);
-  const wave = y0 => {
-    const edge = (dy) => Array.from({ length: 33 }, (_, i) => {
-      const x = 24 + i;
-      return P(x, y0 + dy + Math.sin((i / 32) * Math.PI * 2) * 1.7);
-    });
-    return `M${edge(0).join("L")}L${edge(3.2).reverse().join("L")}Z`;
+  return {
+    viewBox: "0 0 240 120",
+    attributes: { fill: "#00f" },
+    preserveAspectRatio: "xMidYMid slice",
+    shapes: [
+      ["path", { d: "M0 0h240v120H0Z", fill: "red" }],
+      ["path", { d: "M0 0h240v80H0Z" }],
+      ["path", { d: "M0 0h240v40H0Z", fill: "#fff" }],
+      ["g", { transform: "matrix(.39140688 0 0 .39140688 60 60)" }, [
+        ["path", { d: "M-37.175342-94.368205a92.195445 92.195445 0 0 1 74.350684 0Q43-12 0-1q-43-11-37.175342-93.368205Z" }],
+        ["path", { id: "a", d: "m0-84.5 1.125 2.551443L3.897114-82.25 2.25-80l1.647114 2.25L1.125-78.051443 0-75.5l-1.125-2.551443-2.772114.301443L-2.25-80l-1.647114-2.25 2.772114.301443", fill: "#ff0" }],
+        ["use", { "xlink:href": "#a", x: "-10.5", y: "-14" }],
+        ["use", { "xlink:href": "#a", x: "10.5", y: "-14" }],
+        ["path", { d: "m0-70 9 18 6-8 15 20a10 10 0 0 1-.384761 2.747211A46.400549 46.400549 0 0 1 0-6.090878a46.400549 46.400549 0 0 1-29.615239-31.161911A10 10 0 0 1-30-40l15-20 6 8z", fill: "#fff" }],
+        ["path", { id: "b", d: "M-29.615239-37.252789A10 10 0 0 0-15-31.339746a10 10 0 0 1 10 0 10 10 0 0 0 10 0 10 10 0 0 1 10 0 10 10 0 0 0 14.615239-5.913043L30-37.113249v7.320508a10 10 0 0 0-5 1.339746 10 10 0 0 1-10 0 10 10 0 0 0-10 0 10 10 0 0 1-10 0 10 10 0 0 0-10 0 10 10 0 0 1-10 0 10 10 0 0 0-5-1.339746v-7.320508" }],
+        ["use", { "xlink:href": "#b", y: "5.7735028" }],
+        ["path", { d: "M-40-93.066239a92.195445 92.195445 0 0 1 2.824658-1.301966l2.97064 47.448778A49.301041 49.301041 0 0 0 0-3.036262a49.301041 49.301041 0 0 0 34.204702-43.883164l2.97064-47.448778A92.195445 92.195445 0 0 1 40-93.066239L37.099526-46.73819A52.201533 52.201533 0 0 1 0 0a52.201533 52.201533 0 0 1-37.099526-46.738189Z", fill: "red" }]
+      ]]
+    ]
   };
-  shapes.push(["path", { d: wave(71), fill: SI_BLUE }]);
-  shapes.push(["path", { d: wave(76.4), fill: SI_BLUE }]);
-  for (const [x, y] of [[29, 22], [51, 22], [40, 32]]) {
-    shapes.push(["path", { d: starPoints(ox + x * scale, oy + y * scale, 4.8 * scale, 4.8 * scale * 0.55, 6), fill: SI_GOLD }]);
-  }
-  return { viewBox: `0 0 ${fly} ${hoist}`, shapes };
 }
 
 // Original palette: a currentColor outline, a thumb hole, and three paint dots. Not a light/dark mark.
@@ -339,8 +327,8 @@ function createHeader() {
   for (const button of languages.querySelectorAll("button")) {
     const code = button.dataset.focus.slice("language-".length);
     const art = code === "en" ? usFlag() : siFlag();
-    const flag = svg(art.shapes, art.viewBox);
-    flag.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    const flag = svg(art.shapes, art.viewBox, art.attributes);
+    flag.setAttribute("preserveAspectRatio", art.preserveAspectRatio);
     flag.setAttribute("shape-rendering", "geometricPrecision");
     flag.classList.add("flag", `flag-${code}`);
     const face = node("span", "lang-face");
