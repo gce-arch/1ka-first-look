@@ -551,14 +551,31 @@ test("O1", "Switch and deep links; Omega is the default", ["-"], async () => {
 test("O2", "Glass anatomy", ["omega"], async () => {
   const s = await open({ hash: "#en/single/omega" });
   const r = await s.page.evaluate(() => {
+    const parseAlpha = bg => {
+      const srgb = bg.match(/color\(srgb\s+[\d.]+\s+[\d.]+\s+[\d.]+(?:\s*\/\s*([\d.]+))?\)/i);
+      if (srgb) return srgb[1] === undefined ? 1 : Number(srgb[1]);
+      const nums = bg.match(/[\d.]+/g)?.map(Number) || [];
+      return nums.length > 3 ? nums[3] : 1;
+    };
     const pane = selector => {
       const element = document.querySelector(selector);
       const style = getComputedStyle(element);
-      return { blur: parseFloat((style.backdropFilter.match(/blur\(([\d.]+)px/) || [])[1]), before: getComputedStyle(element, "::before").content !== "none", after: getComputedStyle(element, "::after").content !== "none", glow: style.boxShadow.includes("inset") };
+      return {
+        blur: parseFloat((style.backdropFilter.match(/blur\(([\d.]+)px/) || [])[1]),
+        before: getComputedStyle(element, "::before").content !== "none",
+        after: getComputedStyle(element, "::after").content !== "none",
+        glow: style.boxShadow.includes("inset"),
+        boxShadow: style.boxShadow,
+        borderWidth: style.borderTopWidth,
+        borderRadius: style.borderTopLeftRadius,
+        backgroundImage: style.backgroundImage,
+        fillAlpha: parseAlpha(style.backgroundColor)
+      };
     };
     return { header: pane("header"), specimen: pane(".room[data-current] .specimen"), info: pane(".room[data-current] .info"), layers: [".o-void", ".o-nebula", ".o-aurora", "canvas.o-stars", ".o-vig"].map(selector => !!document.querySelector(`.o-bg ${selector}`)) };
   });
-  for (const key of ["header", "specimen", "info"]) check(r[key].blur >= 20 && r[key].blur <= 28 && r[key].before && r[key].after && r[key].glow, `${key}: ${JSON.stringify(r[key])}`);
+  for (const key of ["header", "specimen"]) check(r[key].blur >= 20 && r[key].blur <= 28 && r[key].before && r[key].after && r[key].glow, `${key}: ${JSON.stringify(r[key])}`);
+  check(r.info.blur >= 4 && r.info.blur <= 6 && !r.info.before && !r.info.after && r.info.boxShadow === "none" && r.info.borderWidth === "1px" && r.info.borderRadius === r.specimen.borderRadius && r.info.backgroundImage === "none" && r.info.fillAlpha > 0 && r.info.fillAlpha <= 0.05, `info: ${JSON.stringify(r.info)}`);
   eq(r.layers, [true, true, true, true, true], "backdrop layers");
   await s.close();
 });
@@ -1348,7 +1365,10 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
 
   const reveal = async roomId => {
     await s.page.evaluate(id => document.getElementById(id).scrollIntoView({ behavior: "instant", block: "center" }), roomId);
-    await s.page.waitForFunction(id => getComputedStyle(document.getElementById(id)).opacity === "1", roomId, { timeout: 2000 });
+    await s.page.waitForFunction(id => {
+      const el = document.getElementById(id);
+      return getComputedStyle(el).opacity === "1" && el.hasAttribute("data-current");
+    }, roomId, { timeout: 2000 });
   };
 
   // Top-of-page chrome, #intro info panel, and #intro specimen
@@ -1413,13 +1433,32 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
     const max = Math.max(...nums), min = Math.min(...nums), l = (max + min) / 2;
     const sat = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
     const shadowLayers = getComputedStyle(document.querySelector("#single .specimen")).boxShadow.split(/,(?![^(]*\))/).length;
-    return { specW: spec.width, infoW: info.width, stemSizes, hookSize, sat, shadowLayers };
+    const infoStyle = getComputedStyle(document.querySelector("#single .info"));
+    const bgAlphaMatch = infoStyle.backgroundColor.match(/color\(srgb\s+[\d.]+\s+[\d.]+\s+[\d.]+(?:\s*\/\s*([\d.]+))?\)/i);
+    const infoAlpha = bgAlphaMatch ? (bgAlphaMatch[1] === undefined ? 1 : Number(bgAlphaMatch[1])) : ((infoStyle.backgroundColor.match(/[\d.]+/g) || [])[3] ?? 1);
+    return {
+      specW: spec.width,
+      infoW: info.width,
+      stemSizes,
+      hookSize,
+      sat,
+      shadowLayers,
+      infoFrame: {
+        boxShadow: infoStyle.boxShadow,
+        borderWidth: infoStyle.borderTopWidth,
+        alpha: Number(infoAlpha),
+        blur: parseFloat((infoStyle.backdropFilter.match(/blur\(([\d.]+)px/) || [])[1])
+      }
+    };
   });
   check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
   check(hierarchy.stemSizes.every(size => Math.abs(size - 24.2) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
   check(hierarchy.hookSize >= 30 && hierarchy.hookSize <= 35, `${theme} hook size ${hierarchy.hookSize}`);
   check(hierarchy.sat >= 0.55 && hierarchy.sat <= 0.82, `${theme} soft cyan section-label saturation ${hierarchy.sat}`);
   check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
+  if (theme === "omega") {
+    check(hierarchy.infoFrame.boxShadow === "none" && hierarchy.infoFrame.borderWidth === "1px" && hierarchy.infoFrame.alpha <= 0.05 && hierarchy.infoFrame.blur >= 4 && hierarchy.infoFrame.blur <= 6, `omega quiet info frame ${JSON.stringify(hierarchy.infoFrame)}`);
+  }
 
   await s.page.evaluate(() => document.getElementById("footer").scrollIntoView({ behavior: "instant" }));
   const chromeFooter = await readBatch(["footer", "footer p", "footer a"]);
@@ -1428,10 +1467,31 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
     check(Math.abs(val.opacity - knobs.dimTarget) <= 0.02 && Math.abs(val.brightness - knobs.darkTarget) <= 0.02, `${theme} chrome ${sel}: ${JSON.stringify(val)}`);
   }
   for (const [sel, val] of [...infoTop, ...infoSingle]) {
-    check(Math.abs(val.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(val.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info ${sel}: ${JSON.stringify(val)}`);
+    if (theme === "omega" && sel.endsWith(" .info")) {
+      check(Math.abs(val.opacity - 1) <= 0.001 && Math.abs(val.brightness - 1) <= 0.001, `${theme} info frame ${sel}: ${JSON.stringify(val)}`);
+    } else {
+      check(Math.abs(val.opacity - knobs.infoDimTarget) <= 0.02 && Math.abs(val.brightness - knobs.infoDarkTarget) <= 0.02, `${theme} info ${sel}: ${JSON.stringify(val)}`);
+    }
   }
   for (const [sel, val] of [...questionTop, ...questionSingle, ...questionGrid, ...questionText]) {
     check(Math.abs(val.opacity - 1) <= 0.001 && Math.abs(val.brightness - 1) <= 0.001, `${theme} question ${sel}: ${JSON.stringify(val)}`);
+  }
+
+  if (theme === "omega") {
+    const readFrame = () => s.page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector("#intro .info"));
+      return { boxShadow: cs.boxShadow, borderColor: cs.borderColor, backgroundColor: cs.backgroundColor, transform: cs.transform, opacity: cs.opacity, filter: cs.filter };
+    });
+    await s.page.evaluate(() => document.getElementById("intro").scrollIntoView({ behavior: "instant", block: "center" }));
+    await s.page.mouse.move(2, 400);
+    const frameRest = await readFrame();
+    await s.page.locator("#intro .info").hover();
+    eq(await readFrame(), frameRest, "omega info frame must not lift on panel hover");
+    await s.page.locator("#intro .manual a").hover();
+    eq(await readFrame(), frameRest, "omega info frame must not lift on manual link hover");
+    await s.page.evaluate(() => document.querySelector("#intro .info .pill-group button").focus({ focusVisible: true }));
+    eq(await readFrame(), frameRest, "omega info frame must not lift on child focus");
+    await s.page.evaluate(() => document.activeElement?.blur?.());
   }
 
   // Verify hover and keyboard focus restore full strength while keeping info siblings dimmed
@@ -1488,6 +1548,11 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   const desktopContrast = await contrastAudit(s.page, TEXT_SELECTORS);
   console.log(`      N19 ${theme} 1280: lowest ${desktopContrast.ratio.toFixed(2)}:1 (needs ${desktopContrast.need}) on ${desktopContrast.what}`);
   check(desktopContrast.count > 0 && desktopContrast.ratio >= desktopContrast.need, `1280 contrast ${desktopContrast.ratio.toFixed(2)} needs ${desktopContrast.need} on ${desktopContrast.what}`);
+  if (theme === "omega") {
+    const infoDesktopContrast = await contrastAudit(s.page, ".info .hook,.info .section-label,.info p,.info .setting-main,.info .setting-value,.info .setting-tag,.info .setting-desc,.info .manual a,.info .pill-group button");
+    console.log(`      N19 ${theme} 1280 info: lowest ${infoDesktopContrast.ratio.toFixed(2)}:1 on ${infoDesktopContrast.what}`);
+    check(infoDesktopContrast.count > 0 && infoDesktopContrast.ratio >= 4.5, `1280 info contrast ${infoDesktopContrast.ratio.toFixed(2)} < 4.5 on ${infoDesktopContrast.what}`);
+  }
 
   await s.page.setViewportSize({ width: 390, height: 844 });
   await reveal("single");
@@ -1515,7 +1580,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
       const x = Math.max(box.left, 0), y = Math.max(box.top, 0);
       const w = Math.min(box.right, innerWidth) - x, h = Math.min(box.bottom, innerHeight) - y;
       if (w < 4 || h < 4) continue;
-      out.push({ rect: { x, y, w, h }, color: style.color, fade, need: large ? 3 : 4.5, what: `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 20)}"` });
+      out.push({ rect: { x, y, w, h }, color: style.color, fade, need: large ? 3 : 4.5, isInfo: true, what: `${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 20)}"` });
     }
     return out;
   });
@@ -1527,10 +1592,11 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   mobileSingle.forEach((item, index) => {
     const parsed = parseColor(item.color);
     const alpha = parsed.alpha * item.fade;
+    const need = theme === "omega" ? 4.5 : item.need;
     for (const bg of mobileSamples[index]) {
       const rgb = parsed.rgb.map((v, i) => v * alpha + bg[i] * (1 - alpha));
       const val = ratio(rgb, bg);
-      if (val - item.need < mobileWorst.margin) mobileWorst = { margin: val - item.need, ratio: val, need: item.need, what: `${item.what} fg ${rgb.map(Math.round)} bg ${bg}` };
+      if (val - need < mobileWorst.margin) mobileWorst = { margin: val - need, ratio: val, need, what: `${item.what} fg ${rgb.map(Math.round)} bg ${bg}` };
     }
   });
   console.log(`      N19 ${theme} 390: lowest ${mobileWorst.ratio.toFixed(2)}:1 (needs ${mobileWorst.need}) on ${mobileWorst.what}`);

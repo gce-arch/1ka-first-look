@@ -5,7 +5,7 @@
   const REDUCE = "(prefers-reduced-motion: reduce)";
   const hover = matchMedia("(hover: hover)");
   const stats = window.omega = { frames: 0, draws: 0, pauses: 0, running: false, active: false };
-  const PANES = "header,#index,.specimen,.info";
+  const PANES = "header,#index,.specimen";
   const LAYERS = [[0.26, 0.35, 140, 0.6], [0.3, 0.5, 70, 1], [0.36, 0.7, 30, 1.5]]; // [alpha, depth, count, radius]
   const reduce = matchMedia(REDUCE);
   let watch, bg, canvas, ctx, stars, raf = 0, width = 0, height = 0, scale = 1;
