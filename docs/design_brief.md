@@ -65,7 +65,7 @@ Both families are free under the SIL Open Font License (OFL), per the `google/fo
 
 ## 6. Layout
 - **Header:** a slim bar holding the wordmark "1KA First Look" in Fraunces (SL "1KA na prvi pogled"), the EN | SL pill switch, and a "1ka.si ↗" link.
-- **Hero:** one line, "Seven ways to ask. One glance each." (SL ⚑ in i18n), the subline, and a scroll cue.
+- **Hero:** one line, "Seven ways to ask. One glance each." (SL ⚑ in i18n) and a scroll cue (the subline was removed in Mark VII).
 - **Gallery:**
   - The 7 specimens run as a vertical sequence of full-width "rooms", one specimen per room.
   - On ≥1100 px each room has two columns: the specimen card on the left (about 7/12, max 640 px wide) and the info card on the right (5/12).

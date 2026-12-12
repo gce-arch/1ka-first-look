@@ -2,7 +2,6 @@
   "ui": {
     "brand": "1KA na prvi pogled",
     "hero": "Sedem osnovnih elementov vprašalnika",
-    "subline": "Pobliže spoznajte gradnike vprašalnika.",
     "scroll": "Raziščite elemente",
     "language": "Jezik",
     "english": "EN",
@@ -23,6 +22,7 @@
     "settings": "Ključne nastavitve 1KA",
     "otherInput": "Dopišite",
     "skip": "Preskoči na vsebino",
+    "numberHint": "Min. {lo}, maks. {hi}",
     "numberRangeError": "Vpišite letnico med 1906 in 2012.",
     "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
     "newTab": " (odpre se v novem zavihku)",
@@ -55,7 +55,7 @@
       "when": "Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom.",
       "stem": "Dobro jutro! Nekaj hitrih vprašanj o tem, kako se začne vaš dan. Napačnih odgovorov ni, zato odgovarjajte po svoje.",
       "settings": {
-        "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto" },
+        "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Privzeto (črta je prikazana)" },
         "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Izklopljeno" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
         "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "Brez" },
@@ -113,15 +113,15 @@
       "settings": {
         "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
         "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "Ne" },
-        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Optimization of 'Table' on desktop computer", "value": "Privzeto" },
-        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Optimization of 'Table' on mobile device", "value": "Privzeto" },
+        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Optimization of 'Table' on desktop computer", "value": "Privzeto (vrstice in stolpci v tabeli)" },
+        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Optimization of 'Table' on mobile device", "value": "Privzeto (vsaka postavka z lastnimi odgovori)" },
         "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "Ne" }
       }
     },
     "text": {
       "title": "Besedilo (vnos besedila)",
       "hook": "Njihove besede, nefiltrirane.",
-      "what": "Odprto vprašanje za kratko ali daljše besedilo; zahtevnejše za analizo.",
+      "what": "Odprto vprašanje za kratko ali daljše besedilo; pred kvantitativno analizo je treba odgovore kodirati.",
       "when": "Ko odgovorov ni mogoče predvideti.",
       "stem": "Če bi lahko načrtovali svoje popolno, umirjeno jutro, kakšno bi bilo?",
       "settings": {
@@ -140,13 +140,13 @@
     "number": {
       "title": "Število (vnos števila)",
       "hook": "Natančna števila, z vgrajenimi mejami.",
-      "what": "Za vnos števil, z neobveznim poljem za enoto in omejitvami (cela mesta, decimalna mesta, min, max, opozorilo).",
+      "what": "Za vnos števil, z neobveznim poljem za enoto in omejitvami (cela mesta, decimalna mesta, min. in maks. vrednost, opozorilo).",
       "when": "Števila, količine, trajanja.",
       "stem": "Katerega leta ste bili rojeni?",
       "settings": {
         "places": { "nameSl": "Št. celih mest / Št. decimalnih mest", "nameEn": "Integer digits / Decimal digits", "value": "4 / 0" },
-        "min": { "nameSl": "Min", "nameEn": "Lower limit", "value": "1906" },
-        "max": { "nameSl": "Max", "nameEn": "Upper limit", "value": "2012" },
+        "min": { "nameSl": "Min.", "nameEn": "Lower limit", "value": "1906" },
+        "max": { "nameSl": "Maks.", "nameEn": "Upper limit", "value": "2012" },
         "displayLimits": { "nameSl": "Prikaži meje pri izpolnjevanju", "nameEn": "Display limits", "value": "Vklopljeno" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Izklopljeno" },
         "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "Brez" },
@@ -180,8 +180,8 @@
       },
       "settingsTitle": "Ključne nastavitve 1KA",
       "settings": {
-        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "Prejšnji odgovor = ali ≠ vrednost; več pogojev združite z AND ali OR" },
-        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "Glede na pogoj · Vedno · Nikoli" },
+        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "Q1 = [1] (Kavo)" },
+        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "Glede na pogoj" },
         "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ pri odgovoru" },
         "question": { "nameSl": "Vprašanje", "nameEn": "Question", "value": "Odgovor na prejšnje vprašanje, npr. Q1 = [1]" },
         "randomGroups": { "nameSl": "Naključne skupine", "nameEn": "Random groups", "value": "Skupine po zaporedni številki (Število skupin), npr. za poskuse" },

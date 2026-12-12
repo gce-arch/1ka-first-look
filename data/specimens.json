@@ -61,12 +61,12 @@
       "settings": [
         {"key": "condition", "level": "basic", "isDefault": false},
         {"key": "showContent", "level": "basic", "isDefault": false},
-        {"key": "followUp", "level": "basic", "isDefault": false},
-        {"key": "question", "level": "types", "isDefault": false},
+                {"key": "question", "level": "types", "isDefault": false},
         {"key": "randomGroups", "level": "types", "isDefault": false},
         {"key": "calculation", "level": "types", "isDefault": false},
         {"key": "quota", "level": "types", "isDefault": false},
-        {"key": "device", "level": "types", "isDefault": false}
+        {"key": "device", "level": "types", "isDefault": false},
+        {"key": "followUp", "level": "types", "isDefault": false}
       ] }
   ]
 }

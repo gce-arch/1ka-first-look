@@ -445,7 +445,7 @@ function createHeader() {
 function createHero() {
   const hero = document.querySelector("#hero");
   hero.replaceChildren();
-  hero.append(node("h1", "", ui("hero")), node("p", "hero-subline", ui("subline")));
+  hero.append(node("h1", "", ui("hero")));
   const cue = node("a", "scroll-cue", ui("scroll"));
   cue.href = hashFor("intro");
   cue.dataset.room = "intro";
@@ -570,7 +570,7 @@ function fillSettings(body, specimen) {
     }
     const end = node("span", "setting-end");
     const defaultTag = ui("defaultTag");
-    const valueIsDefault = typeof value === "string" && value.trim().toLowerCase() === defaultTag.trim().toLowerCase();
+    const valueIsDefault = typeof value === "string" && value.trim().toLowerCase().startsWith(defaultTag.trim().toLowerCase());
     if (value) end.append(node("span", "setting-value", value));
     if (setting.isDefault && (!setting.defaultWhen || setting.defaultWhen === mode) && !valueIsDefault) end.append(node("span", "setting-tag", defaultTag));
     if (end.childNodes.length) row.append(end);
@@ -630,14 +630,30 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
   const list = node("div", "options");
   const otherAt = typeof otherIndex === "number" ? otherIndex : (other ? options.length - 1 : -1);
   const inputs = [];
-  const notify = (index, checked) => {
-    if (kind === "checkbox" && typeof exclusiveIndex === "number" && checked) {
-      if (index === exclusiveIndex) {
-        inputs.forEach((item, i) => { if (i !== exclusiveIndex) item.checked = false; });
-      } else if (inputs[exclusiveIndex]?.checked) {
-        inputs[exclusiveIndex].checked = false;
-      }
+  let otherField = null;
+  const hasExclusive = kind === "checkbox" && typeof exclusiveIndex === "number";
+  // Like 1KA's missing-value option: when the exclusive option is ticked, every other option
+  // and the free-text field are unticked, emptied, dimmed and disabled.
+  const syncExclusive = () => {
+    if (!hasExclusive) return;
+    const locked = Boolean(inputs[exclusiveIndex]?.checked);
+    inputs.forEach((item, i) => {
+      if (i === exclusiveIndex) return;
+      if (locked) item.checked = false;
+      item.disabled = locked;
+    });
+    if (otherField) {
+      if (locked) otherField.value = "";
+      otherField.disabled = locked;
     }
+  };
+  const notify = (index, checked) => {
+    if (hasExclusive && checked && index !== exclusiveIndex && inputs[exclusiveIndex]?.checked) {
+      inputs[exclusiveIndex].checked = false;
+    }
+    const clearOther = hasExclusive && checked && index === exclusiveIndex && otherField && onOther;
+    if (clearOther) onOther("");
+    syncExclusive();
     onChange(index, checked);
   };
   options.forEach((text, index) => {
@@ -658,6 +674,7 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
       field.type = "text";
       field.value = otherValue;
       field.setAttribute("aria-label", `${text}: ${ui("otherInput")}`);
+      otherField = field;
       const select = () => {
         if (!input.checked) {
           input.checked = true;
@@ -670,6 +687,7 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
     }
     list.append(row);
   });
+  syncExclusive();
   return list;
 }
 
@@ -846,7 +864,7 @@ function createQuestion(specimen, card) {
     input.inputMode = "numeric";
     input.value = state.number;
     input.setAttribute("aria-describedby", "number-range number-status");
-    const rangeHint = node("p", "hint", `${specimen.min}\u2013${specimen.max}`);
+    const rangeHint = node("p", "hint", ui("numberHint").replace("{lo}", specimen.min).replace("{hi}", specimen.max));
     rangeHint.id = "number-range";
     const status = node("p", "hint number-status");
     status.id = "number-status";

@@ -2,7 +2,6 @@
   "ui": {
     "brand": "1KA First Look",
     "hero": "Seven basic questionnaire elements",
-    "subline": "A closer look at the building blocks of a questionnaire.",
     "scroll": "Explore the elements",
     "language": "Language",
     "english": "EN",
@@ -23,6 +22,7 @@
     "settings": "Key 1KA settings",
     "otherInput": "Please specify",
     "skip": "Skip to content",
+    "numberHint": "Min. {lo}, max. {hi}",
     "numberRangeError": "Please enter a year between 1906 and 2012.",
     "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
     "newTab": " (opens in a new tab)",
@@ -55,7 +55,7 @@
       "when": "Welcome text; a title before each new topic section.",
       "stem": "Good morning! A few quick questions about how your day begins. There are no wrong answers, so just answer as you like.",
       "settings": {
-        "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default" },
+        "line": { "nameSl": "Črta za nagovorom", "nameEn": "Line after label", "value": "Default (line shown)" },
         "mandatory": { "nameSl": "Vprašanje je obvezno", "nameEn": "Question is mandatory", "value": "Off" },
         "hide": { "nameSl": "Skrij vprašanje za respondente", "nameEn": "Hide question for respondents", "value": "Off" },
         "timer": { "nameSl": "Časovne nastavitve (Timer)", "nameEn": "Time settings (Timer)", "value": "None" },
@@ -113,15 +113,15 @@
       "settings": {
         "answersHorizontal": { "nameSl": "Število odgovorov - vodoravno", "nameEn": "Answers", "value": "3" },
         "repeatHeader": { "nameSl": "Ponovi naslovno vrstico", "nameEn": "Repeat header row", "value": "No" },
-        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Optimization of 'Table' on desktop computer", "value": "Default" },
-        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Optimization of 'Table' on mobile device", "value": "Default" },
+        "adaptPc": { "nameSl": "Prilagoditev tabele na računalniku", "nameEn": "Optimization of 'Table' on desktop computer", "value": "Default (rows and columns in a table)" },
+        "adaptMobile": { "nameSl": "Prilagoditev tabele na mobilni napravi", "nameEn": "Optimization of 'Table' on mobile device", "value": "Default (each item with its own answers)" },
         "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "No" }
       }
     },
     "text": {
       "title": "Text input",
       "hook": "Their words, unfiltered.",
-      "what": "An open question for short or longer text. Harder to analyze later.",
+      "what": "Open question for short or longer text; answers must be coded before quantitative analysis.",
       "when": "When answers can't be anticipated, e.g. comments or explanations.",
       "stem": "If you could plan your perfect slow morning, what would it look like?",
       "settings": {
@@ -180,8 +180,8 @@
       },
       "settingsTitle": "Condition settings",
       "settings": {
-        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "An earlier answer = or ≠ a value; join several with AND or OR" },
-        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "If condition is met · Always · Never" },
+        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "Q1 = [1] (Coffee)" },
+        "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "If condition is met" },
         "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" },
         "question": { "nameSl": "Vprašanje", "nameEn": "Question", "value": "Answer to an earlier question, e.g. Q1 = [1]" },
         "randomGroups": { "nameSl": "Naključne skupine", "nameEn": "Random groups", "value": "Groups by sequence number, e.g. for experiments" },

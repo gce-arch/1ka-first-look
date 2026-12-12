@@ -2,6 +2,7 @@
 
 Card format: element title (`<h2>` in Fraunces serif without a badge), one-line hook, what it is (`<h3>`), when to use (`<h3>`), and key 1KA settings (`<h3>`) split into **Basic** / **Osnovno** and **Advanced** / **Napredno** (or **Condition types** / **Vrste pogojev** on IF). Every card is available in EN and SL.
 
+- **⚑** marks Slovenian wording written by the project team (not taken from 1KA).
 - **Default theme:** Omega (falls back to Midnight when `backdrop-filter` is unsupported).
 - **EN settings display:** English names only (no `"in 1KA:"` subtitle lines in EN mode).
 - **Default tags:** A subtle `"default"` / `"privzeto"` tag appears next to `isDefault: true` settings (`single.layout` while vertical and `grid.repeatHeader`), and is omitted whenever the setting's value text is itself `"Default"` or `"Privzeto"`.
@@ -17,7 +18,7 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 | Hook | Words, no answers. Sets the content. | Besedilo brez odgovora, ki pripravi vsebino. |
 | What it is | Not a real question, because respondents can't answer it. Used to address respondents at the start, or for explanations between questions. | Ni pravo vprašanje, ker nanj ni mogoče odgovoriti. Uporablja se za nagovor na začetku ali za pojasnila med vprašanji. |
 | When to use | Welcome text; a title before each new topic section. | Pozdravno besedilo; naslov pred vsakim novim tematskim sklopom. |
-| Basic settings | **Line after label**: `Default` (no separate default tag because the value text is already `"Default"`) · **Question is mandatory**: `Off` | **Črta za nagovorom**: `Privzeto` (brez dodatne oznake) · **Vprašanje je obvezno**: `Izklopljeno` |
+| Basic settings | **Line after label**: `Default (line shown)` (no separate default tag because the value text starts with "Default") · **Question is mandatory**: `Off` | **Črta za nagovorom**: `Privzeto (črta je prikazana)` ⚑ (brez dodatne oznake) · **Vprašanje je obvezno**: `Izklopljeno` |
 | Advanced settings | **Hide question for respondents**: `Off` · **Time settings (Timer)**: `None` · **Locked question for editing**: `Off` | **Skrij vprašanje za respondente**: `Izklopljeno` · **Časovne nastavitve (Timer)**: `Brez` · **Zaklenjeno vprašanje za urejanje**: `Izklopljeno` |
 
 - Example (EN): `"Good morning! A few quick questions about how your day begins. There are no wrong answers, so just answer as you like."`
@@ -56,7 +57,7 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 
 - Example (EN): `"Which of these do you usually do before starting your day?"` (note: `"Several answers possible"`) `Shower` · `Have breakfast` · `Exercise` · `Follow the news` · `Other (please specify)` (inline text input) · `None of the above`
 - Example (SL): `"Kaj od naštetega običajno počnete, preden začnete dan?"` (opomba: `"Možnih je več odgovorov"`) `Se stuširam` · `Zajtrkujem` · `Telovadim` · `Spremljam novice` · `Drugo (dopišite)` (vnosno polje) · `Nič od navedenega`
-- `"None of the above"` / `"Nič od navedenega"` is last and exclusive: ticking it clears all other options, and ticking any other option (or typing in `Other`) clears `"None of the above"`.
+- `"None of the above"` / `"Nič od navedenega"` is last and exclusive, like 1KA's missing-value option: ticking it unticks all other options, clears the `Other` text field, and greys out and disables (`disabled` attribute, skipped by Tab, text stays readable) all other options and the text field until it is unticked again.
 
 ---
 
@@ -69,7 +70,7 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 | What it is | The most convenient way to show several items that share the same answers: rows are items, columns are answer options. | Najpriročnejši prikaz več postavk z enakimi možnimi odgovori: vrstice so postavke, stolpci so odgovori. |
 | When to use | Rating several aspects on one scale. | Ocenjevanje več vidikov na isti lestvici. |
 | Basic settings | **Answers**: `3` · **Repeat header row**: `No` (`default` tag) | **Število odgovorov - vodoravno**: `3` · **Ponovi naslovno vrstico**: `Ne` (oznaka `privzeto`) |
-| Advanced settings | **Optimization of 'Table' on desktop computer**: `Default` · **Optimization of 'Table' on mobile device**: `Default` · **Preset answer**: `No` | **Prilagoditev tabele na računalniku**: `Privzeto` · **Prilagoditev tabele na mobilni napravi**: `Privzeto` · **Predizbran odgovor**: `Ne` |
+| Advanced settings | **Optimization of 'Table' on desktop computer**: `Default (rows and columns in a table)` · **Optimization of 'Table' on mobile device**: `Default (each item with its own answers)` · **Preset answer**: `No` | **Prilagoditev tabele na računalniku**: `Privzeto (vrstice in stolpci v tabeli)` ⚑ · **Prilagoditev tabele na mobilni napravi**: `Privzeto (vsaka postavka z lastnimi odgovori)` ⚑ · **Predizbran odgovor**: `Ne` |
 
 - Example (EN): `"How much do you agree with the following statements?"`
   - Rows: `I feel rested right now` · `I feel calm right now` · `I'm looking forward to the rest of my day`
@@ -87,7 +88,7 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 |---|---|---|
 | Title | Text input | Besedilo (vnos besedila) |
 | Hook | Their words, unfiltered. | Njihove besede, nefiltrirane. |
-| What it is | An open question for short or longer text. Harder to analyze later. | Odprto vprašanje za kratko ali daljše besedilo; zahtevnejše za analizo. |
+| What it is | Open question for short or longer text; answers must be coded before quantitative analysis. | Odprto vprašanje za kratko ali daljše besedilo; pred kvantitativno analizo je treba odgovore kodirati. ⚑ |
 | When to use | When answers can't be anticipated, e.g. comments or explanations. | Ko odgovorov ni mogoče predvideti. |
 | Basic settings | **Size**: `Three lines` / `1 line` · **Width**: `60` · **Boxes**: `1` | **Velikost**: `3 vrstice` / `1 vrstica` · **Širina**: `60` · **Oken**: `1` |
 | Advanced settings | **List of previous answers under the question**: `Off` · **Disabled question**: `Off` · **Hide question for respondents**: `Off` | **Seznam odgovorov pod vprašanjem**: `Izklopljeno` · **Onemogočeno vprašanje**: `Izklopljeno` · **Skrij vprašanje za respondente**: `Izklopljeno` |
@@ -103,13 +104,13 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 |---|---|---|
 | Title | Numeric input | Število (vnos števila) |
 | Hook | Exact numbers, with limits built in. | Natančna števila, z vgrajenimi mejami. |
-| What it is | Used to enter numbers, with an optional unit field and limits (whole digits, decimals, min, max, a warning when exceeded). | Za vnos števil, z neobveznim poljem za enoto in omejitvami (cela mesta, decimalna mesta, min, max, opozorilo). |
+| What it is | Used to enter numbers, with an optional unit field and limits (whole digits, decimals, min, max, a warning when exceeded). | Za vnos števil, z neobveznim poljem za enoto in omejitvami (cela mesta, decimalna mesta, min. in maks. vrednost, opozorilo). ⚑ |
 | When to use | Counts, amounts, durations. | Števila, količine, trajanja. |
-| Basic settings | **Integer digits / Decimal digits**: `4 / 0` · **Lower limit**: `1906` · **Upper limit**: `2012` · **Display limits**: `On` | **Št. celih mest / Št. decimalnih mest**: `4 / 0` · **Min**: `1906` · **Max**: `2012` · **Prikaži meje pri izpolnjevanju**: `Vklopljeno` |
+| Basic settings | **Integer digits / Decimal digits**: `4 / 0` · **Lower limit**: `1906` · **Upper limit**: `2012` · **Display limits**: `On` | **Št. celih mest / Št. decimalnih mest**: `4 / 0` · **Min.** ⚑: `1906` · **Maks.** ⚑: `2012` · **Prikaži meje pri izpolnjevanju**: `Vklopljeno` |
 | Advanced settings | **Hide question for respondents**: `Off` · **Time settings (Timer)**: `None` · **Locked question for editing**: `Off` | **Skrij vprašanje za respondente**: `Izklopljeno` · **Časovne nastavitve (Timer)**: `Brez` · **Zaklenjeno vprašanje za urejanje**: `Izklopljeno` |
 
-- Example (EN): `"In what year were you born?"` (empty input, no placeholder; small hint `"1906–2012"` below; `role="status"` validation message when out of range: `"Please enter a year between 1906 and 2012."`)
-- Example (SL): `"Katerega leta ste bili rojeni?"` (prazno polje brez namiga v polju; pod poljem prikaz `"1906–2012"`; ob vnosu zunaj razpona obvestilo `role="status"`: `"Vpišite letnico med 1906 in 2012."`)
+- Example (EN): `"In what year were you born?"` (empty input, no placeholder; small hint `"Min. 1906, max. 2012"` below; `role="status"` validation message when out of range: `"Please enter a year between 1906 and 2012."`)
+- Example (SL): `"Katerega leta ste bili rojeni?"` (prazno polje brez namiga v polju; pod poljem prikaz `"Min. 1906, maks. 2012"` ⚑; ob vnosu zunaj razpona obvestilo `role="status"`: `"Vpišite letnico med 1906 in 2012."`)
 
 ---
 
@@ -122,12 +123,12 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 | What it is | Conditions (IFs) make sure only certain people answer certain questions. The condition is based on an answer to an earlier question; operators are =, ≠, >, ≥, <, ≤; questions between IF and ENDIF are shown only when it holds. | Pogoji (IF) zagotovijo, da na določena vprašanja odgovarjajo le določeni respondenti; vprašanja med IF in ENDIF se prikažejo le, ko je pogoj izpolnjen. |
 | When to use | Follow-up questions for a subgroup; skipping what doesn't apply. | Dodatna vprašanja za podskupino; preskok nerelevantnega. |
 | Settings heading | `Condition settings` | `Ključne nastavitve 1KA` |
-| Basic settings | **Condition**: `An earlier answer = or ≠ a value; join several with AND or OR` · **Display conditional content**: `If condition is met · Always · Never` · **Follow-up condition**: `IF→ on an answer option` | **Pogoj**: `Prejšnji odgovor = ali ≠ vrednost; več pogojev združite z AND ali OR` · **Prikaži vsebino pogoja**: `Glede na pogoj · Vedno · Nikoli` · **Nadaljevalni pogoj**: `IF→ pri odgovoru` |
-| Condition types (`types` tab) | **Question**: `Answer to an earlier question, e.g. Q1 = [1]` · **Random groups**: `Groups by sequence number, e.g. for experiments` · **Calculation**: `Calculation based on answer values` · **Quota**: `Respondent limit: whole survey or one answer` · **Device**: `Computer, Phone, Tablet or Robot` | **Vprašanje**: `Odgovor na prejšnje vprašanje, npr. Q1 = [1]` · **Naključne skupine**: `Skupine po zaporedni številki (Število skupin), npr. za poskuse` · **Kalkulacija**: `Izračun na podlagi vrednosti odgovorov` · **Kvota**: `Omejitev števila respondentov za celotno anketo ali posamezen odgovor` · **Naprava**: `Računalnik, Telefon, Tablica, Robot` |
+| Basic settings | **Condition**: `Q1 = [1] (Coffee)` · **Display conditional content**: `If condition is met` | **Pogoj**: `Q1 = [1] (Kavo)` ⚑ · **Prikaži vsebino pogoja**: `Glede na pogoj` |
+| Condition types (`types` tab) | **Question**: `Answer to an earlier question, e.g. Q1 = [1]` · **Random groups**: `Groups by sequence number, e.g. for experiments` · **Calculation**: `Calculation based on answer values` · **Quota**: `Respondent limit: whole survey or one answer` · **Device**: `Computer, Phone, Tablet or Robot` · **Follow-up condition**: `IF→ on an answer option` | **Vprašanje**: `Odgovor na prejšnje vprašanje, npr. Q1 = [1]` · **Naključne skupine**: `Skupine po zaporedni številki (Število skupin), npr. za poskuse` · **Kalkulacija**: `Izračun na podlagi vrednosti odgovorov` · **Kvota**: `Omejitev števila respondentov za celotno anketo ali posamezen odgovor` · **Naprava**: `Računalnik, Telefon, Tablica, Robot` · **Nadaljevalni pogoj**: `IF→ pri odgovoru` |
 
 - Driver question: repeats the 5-option single-answer drink question (`Coffee · Tea · Water · Something else · None of the above` / SL `Kavo · Čaj · Vodo · Kaj drugega · Nič od navedenega`). **Option 1 (`Coffee` / `Kavo`) is preselected on load.**
 - Revealed follow-up for option 1 (`IF (1) Q1 = [1]`, **multiple answer**, note `"Several answers possible"` / `"Možnih je več odgovorov"`):
-  - EN: `"What do you add to your coffee?"` — `Milk · Sugar · Other (please specify) · None of the above` (exclusive `"None of the above"`)
+  - EN: `"What do you add to your coffee?"` — `Milk · Sugar · Other (please specify) · None of the above` (exclusive `"None of the above"`, same locking behavior as in the Multiple answer room)
   - SL: `"Kaj dodate kavi?"` — `Mleko · Sladkor · Drugo (dopišite) · Nič od navedenega`
 - Revealed follow-up for option 2 (`IF (2) Q1 = [2]`, single answer):
   - EN: `"What kind of tea do you usually drink?"` — `Black tea · Green tea · Herbal tea · Fruit tea · Other (please specify)`

@@ -111,7 +111,6 @@ html[data-theme="omega"] .manual a:hover,html[data-theme="omega"] .manual a:focu
 html[data-theme="omega"] .theme-toggle{border:0;color:var(--o-ink);background:transparent;box-shadow:none}
 html[data-theme="omega"] .theme-toggle:hover,html[data-theme="omega"] .theme-toggle:focus-visible{color:#fff}
 html[data-theme="omega"] a{color:var(--o-cyan)}
-html[data-theme="omega"] .hero-subline{color:var(--o-ink)}
 
 /* Focus: white ring, 2px offset, cyan glow */
 html[data-theme="omega"] :focus-visible{outline:2px solid #fff;outline-offset:2px;filter:drop-shadow(0 0 2px #04060F) drop-shadow(0 0 3px rgb(4 6 15 / 90%)) drop-shadow(0 0 12px rgb(56 225 255 / 55%))}
