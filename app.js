@@ -208,11 +208,9 @@ const rect = (x, y, width, height, rx) => ["rect", { x, y, width, height, rx }];
 function headerGlyph(key) {
   const glyph = node("span", "glyph");
   glyph.setAttribute("aria-hidden", "true");
-  const mark = node("span", "glyph-mark");
-  mark.textContent = key === "cdi" ? "CDI" : key === "websm" ? "WebSM" : "1KA";
-  glyph.append(mark);
-  if (key === "panel") glyph.append(node("span", "glyph-sub", "PANEL"));
-  if (key === "websm") glyph.append(node("span", "glyph-sub", state.language === "sl" ? "KNJIGA" : "BOOK"));
+  const mark = node("span", "glyph-mark", key === "cdi" ? "CDI" : key === "websm" ? "WebSM" : "1KA");
+  const sub = node("span", "glyph-sub", ui(`link.${key}.sub`));
+  glyph.append(mark, sub);
   return glyph;
 }
 
@@ -283,21 +281,23 @@ function siFlag() {
   };
 }
 
-// Original palette: a currentColor outline, a thumb hole, and three paint dots. Not a light/dark mark.
+// Classic artist's palette: currentColor kidney outline with edge notch and thumb hole, plus four colored paint dots.
 function themeGlyph() {
   const mark = svg([
     ["path", {
-      d: "M5 13c0-3.6 3.2-6.4 7.4-6.4 4.4 0 7.6 2.6 7.6 6.1 0 3.4-3.2 6-7.4 6-4.3 0-7.6-2.6-7.6-5.7zM16.8 12.6a1.85 1.85 0 1 1-3.7 0 1.85 1.85 0 1 1 3.7 0z",
+      d: "M12 3C17.5 3 21.4 6.1 21.4 10.2C21.4 11.7 20.4 12.2 19 12.6C17.4 13 17.3 14.3 18.6 15.1C19.9 15.9 20.5 17.1 19.8 18.6C18.8 20.4 15.8 21 12.2 21C6.5 21 2.6 17.1 2.6 12C2.6 6.8 6.6 3 12 3Z",
       fill: "none",
       stroke: "currentColor",
-      "stroke-width": "1.5",
+      "stroke-width": "1.6",
       "stroke-linejoin": "round",
       "stroke-linecap": "round"
     }],
-    ["circle", { cx: "8.2", cy: "11.2", r: "1.25", fill: "currentColor", stroke: "none" }],
-    ["circle", { cx: "10.6", cy: "9.1", r: "1.1", fill: "currentColor", stroke: "none" }],
-    ["circle", { cx: "10.5", cy: "13.3", r: "1.05", fill: "currentColor", stroke: "none" }]
-  ]);
+    ["circle", { cx: "14.2", cy: "16.5", r: "1.7", fill: "none", stroke: "currentColor", "stroke-width": "1.5" }],
+    ["circle", { cx: "6.7", cy: "13.8", r: "1.45", fill: "#FF6B6B", stroke: "none" }],
+    ["circle", { cx: "7.7", cy: "8.8", r: "1.45", fill: "#FFD166", stroke: "none" }],
+    ["circle", { cx: "12.3", cy: "6.9", r: "1.45", fill: "#2DD4BF", stroke: "none" }],
+    ["circle", { cx: "16.9", cy: "8.9", r: "1.45", fill: "#B794F4", stroke: "none" }]
+  ], "0 0 24 24", { "shape-rendering": "geometricPrecision" });
   mark.classList.add("theme-glyph");
   return mark;
 }

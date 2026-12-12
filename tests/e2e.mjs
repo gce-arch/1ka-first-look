@@ -411,7 +411,7 @@ test("M5", "Link cluster: URLs, labels, tooltips, focus order, no foreign reques
     const links = await s.page.$$eval(".header-link", items => items.map(item => ({ href: item.href, label: item.getAttribute("aria-label"), tip: item.querySelector(".tip").textContent, target: item.target, rel: item.rel, glyph: item.querySelector(".glyph")?.textContent.replace(/\s+/g, ""), img: !!item.querySelector("img") })));
     eq(links.map(item => item.href), Object.values(LINKS[lang]).map(norm), `${lang} hrefs`);
     eq(links.map(item => item.label), Object.values(LABELS[lang]).map(label => label + NEW_TAB[lang]), `${lang} labels`);
-    eq(links.map(item => item.glyph), lang === "sl" ? ["1KA", "1KAPANEL", "CDI", "WebSMKNJIGA"] : ["1KA", "1KAPANEL", "CDI", "WebSMBOOK"], `${lang} glyphs`);
+    eq(links.map(item => item.glyph), lang === "sl" ? ["1KAANKETE", "1KAPANEL", "CDIRAZISKAVE", "WebSMKNJIGA"] : ["1KASURVEYS", "1KAPANEL", "CDIRESEARCH", "WebSMBOOK"], `${lang} glyphs`);
     check(links.every(item => item.tip === item.label && item.target === "_blank" && /noopener/.test(item.rel) && item.glyph && !item.img), `${lang} link attributes`);
   }
   await noReload(s.page);
@@ -885,8 +885,10 @@ test("N6", "Language buttons: flag backgrounds, US/SI labels, readable, active m
     const result = await contrastAudit(s.page, ".lang-code,.lang-sub");
     console.log(`      N6 ${theme}/${lang}: lowest letter/label contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
     check(result.count >= 20 && result.ratio >= 4.5, `lowest ${result.ratio.toFixed(2)} on ${result.what}`);
+    const flagVar = await s.page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--flag-opacity")));
+    eq(flagVar, 0.5, `${theme} --flag-opacity`);
     const opacity = await s.page.$$eval(".language-toggle .flag", items => items.map(item => Number(getComputedStyle(item).opacity)));
-    check(opacity.length === 2 && opacity.every(value => Math.abs(value - 0.72) < 0.02), `flag opacity ${opacity}`);
+    check(opacity.length === 2 && opacity.every(value => Math.abs(value - 0.5) < 0.02), `flag opacity ${opacity}`);
     eq(await s.page.$$eval(".language-toggle button", items => items.map(button => button.getAttribute("aria-pressed"))), lang === "en" ? ["true", "false"] : ["false", "true"], "active button");
     await s.page.evaluate(() => window.scrollTo(0, 0));
     const shots = [];
@@ -948,8 +950,8 @@ test("N9", "EN mode shows no in 1KA captions and none of the Slovenian setting n
 test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
   const expect = {
-    en: [{ text: "1KA", sub: "" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDI", sub: "" }, { text: "WebSMBOOK", sub: "BOOK" }],
-    sl: [{ text: "1KA", sub: "" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDI", sub: "" }, { text: "WebSMKNJIGA", sub: "KNJIGA" }]
+    en: [{ text: "1KASURVEYS", sub: "SURVEYS" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDIRESEARCH", sub: "RESEARCH" }, { text: "WebSMBOOK", sub: "BOOK" }],
+    sl: [{ text: "1KAANKETE", sub: "ANKETE" }, { text: "1KAPANEL", sub: "PANEL" }, { text: "CDIRAZISKAVE", sub: "RAZISKAVE" }, { text: "WebSMKNJIGA", sub: "KNJIGA" }]
   };
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
@@ -957,18 +959,35 @@ test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1
       const glyph = link.querySelector(".glyph");
       const box = link.getBoundingClientRect();
       const g = glyph.getBoundingClientRect();
+      const markBox = glyph.querySelector(".glyph-mark").getBoundingClientRect();
+      const subBox = glyph.querySelector(".glyph-sub").getBoundingClientRect();
       const linkColor = getComputedStyle(link).color;
       const parts = [...glyph.querySelectorAll(".glyph-mark,.glyph-sub")].map(part => getComputedStyle(part));
-      return { text: glyph.textContent.replace(/\s+/g, ""), sub: link.querySelector(".glyph-sub")?.textContent ?? "", accents: glyph.querySelectorAll(".glyph-accent").length, colors: parts.map(part => part.color), linkColor, weight: parts.map(part => part.fontWeight), opacity: parts.map(part => part.opacity), img: link.querySelectorAll("img").length, w: box.width, h: box.height, label: link.getAttribute("aria-label"), inside: g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5 };
+      return {
+        text: glyph.textContent.replace(/\s+/g, ""),
+        sub: link.querySelector(".glyph-sub")?.textContent ?? "",
+        accents: glyph.querySelectorAll(".glyph-accent").length,
+        colors: parts.map(part => part.color),
+        linkColor,
+        weight: parts.map(part => part.fontWeight),
+        opacity: parts.map(part => part.opacity),
+        img: link.querySelectorAll("img").length,
+        w: box.width,
+        h: box.height,
+        markDx: Math.abs((markBox.left + markBox.right) / 2 - (box.left + box.right) / 2),
+        subDx: Math.abs((subBox.left + subBox.right) / 2 - (box.left + box.right) / 2),
+        label: link.getAttribute("aria-label"),
+        inside: g.left >= box.left - 0.5 && g.right <= box.right + 0.5 && g.top >= box.top - 0.5 && g.bottom <= box.bottom + 0.5
+      };
     }));
     r.forEach((item, index) => {
       const want = expect[lang][index];
       eq([item.text, item.sub], [want.text, want.sub], `${lang} glyph ${index}`);
       check(item.img === 0 && item.accents === 0 && item.colors.length > 0 && item.colors.every(color => color === item.linkColor), `${lang} color ${index}: ${item.colors.join(" ")} vs ${item.linkColor}`);
       check(item.weight.every(weight => weight === "400") && item.opacity.every(opacity => opacity === "0.85"), `${lang} weight ${index}: ${item.weight.join(" ")} ${item.opacity.join(" ")}`);
-      check(item.w >= 44 && item.h >= 44 && item.inside && item.label.endsWith(NEW_TAB[lang]), `${lang} fit ${index}: ${JSON.stringify(item)}`);
+      check(item.w >= 44 && item.h >= 44 && Math.abs(item.w - r[0].w) <= 0.5 && Math.abs(item.h - r[0].h) <= 0.5 && item.inside && item.markDx <= 1.5 && item.subDx <= 1.5 && item.label.endsWith(NEW_TAB[lang]), `${lang} fit ${index}: ${JSON.stringify(item)}`);
     });
-    if (lang === "sl") check(!/\bBOOK\b/.test(await s.page.evaluate(() => document.body.innerText)), "BOOK visible in SL");
+    if (lang === "sl") check(!/\b(SURVEYS|RESEARCH|BOOK)\b/.test(await s.page.evaluate(() => document.body.innerText)), "English link label visible in SL");
     const result = await contrastAudit(s.page, ".glyph-mark,.glyph-sub");
     console.log(`      N10 ${theme}/${lang}: lowest glyph contrast ${result.ratio.toFixed(2)}:1 over ${result.count} samples`);
     check(result.count > 0 && result.ratio >= 4.5, `glyph contrast ${result.ratio.toFixed(2)} on ${result.what}`);
@@ -1223,7 +1242,8 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
       const button = document.querySelector(".theme-toggle");
       const glyph = button.querySelector("svg.theme-glyph");
       const shapes = [...glyph.querySelectorAll("circle, path")].map(shape => ({ tag: shape.tagName, fill: shape.getAttribute("fill"), stroke: shape.getAttribute("stroke"), r: shape.getAttribute("r") }));
-      const style = getComputedStyle(button);
+      const bBox = button.getBoundingClientRect();
+      const gBox = glyph.getBoundingClientRect();
       return {
         theme: document.documentElement.dataset.theme ?? "midnight",
         hash: location.hash,
@@ -1231,8 +1251,10 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
         pressed: button.getAttribute("aria-pressed"),
         tip: button.querySelector(".tip").textContent,
         shapes,
-        w: Math.round(button.getBoundingClientRect().width),
-        h: Math.round(button.getBoundingClientRect().height),
+        dx: Math.abs((gBox.left + gBox.right) / 2 - (bBox.left + bBox.right) / 2),
+        dy: Math.abs((gBox.top + gBox.bottom) / 2 - (bBox.top + bBox.bottom) / 2),
+        w: Math.round(bBox.width),
+        h: Math.round(bBox.height),
         scroll: document.documentElement.scrollWidth <= innerWidth
       };
     });
@@ -1240,8 +1262,9 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
     eq(state.theme, theme, `${w} start`);
     eq([state.label, state.tip, state.pressed], [names.en[theme], names.en[theme], theme === "omega" ? "true" : "false"], `${w} EN name`);
     const outline = state.shapes.filter(shape => shape.tag === "path" && shape.fill === "none" && shape.stroke === "currentColor");
-    const dots = state.shapes.filter(shape => shape.tag === "circle" && shape.fill === "currentColor" && Number(shape.r) <= 1.3);
-    check(outline.length === 1 && dots.length === 3 && state.w >= 44 && state.h >= 44 && state.scroll, `${w} palette ${JSON.stringify(state.shapes)} ${state.w}x${state.h}`);
+    const thumbHole = state.shapes.filter(shape => shape.tag === "circle" && shape.fill === "none" && shape.stroke === "currentColor");
+    const dots = state.shapes.filter(shape => shape.tag === "circle" && shape.stroke === "none" && shape.fill && shape.fill !== "currentColor" && shape.fill !== "none");
+    check(outline.length === 1 && thumbHole.length === 1 && dots.length === 4 && new Set(dots.map(dot => dot.fill)).size === 4 && state.dx <= 1 && state.dy <= 1 && state.w >= 44 && state.h >= 44 && state.scroll, `${w} palette ${JSON.stringify(state)}`);
     await s.page.locator(".theme-toggle").click();
     await s.page.waitForFunction(expected => (document.documentElement.dataset.theme ?? "midnight") === expected, other, { timeout: 2000 });
     state = await read();

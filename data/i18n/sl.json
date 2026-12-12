@@ -35,10 +35,10 @@
     "midnight": "Polnoč",
     "omega": "Omega",
     "link": {
-      "oneka": { "label": "1KA – EnKlikAnketa", "url": "https://www.1ka.si" },
-      "panel": { "label": "1KA panel", "url": "https://panel.1ka.si/" },
-      "cdi": { "label": "Center za družboslovno informatiko (CDI)", "url": "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko" },
-      "websm": { "label": "WebSM", "url": "https://websm.org/" }
+      "oneka": { "label": "1KA – EnKlikAnketa", "sub": "ANKETE", "url": "https://www.1ka.si" },
+      "panel": { "label": "1KA panel", "sub": "PANEL", "url": "https://panel.1ka.si/" },
+      "cdi": { "label": "Center za družboslovno informatiko (CDI)", "sub": "RAZISKAVE", "url": "https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko" },
+      "websm": { "label": "WebSM", "sub": "KNJIGA", "url": "https://websm.org/" }
     },
     "disclaimer": "Neuradna beta različica, na voljo takšna, kot je, brez jamstev. Za prave ankete uporabite [1KA](https://www.1ka.si) ali [1KA Arnes](https://1ka.arnes.si).",
     "credit": "Elementi, kot so izvedeni v orodju [1KA](https://www.1ka.si), razvitem na [Univerzi v Ljubljani](https://www.uni-lj.si/), [Fakulteti za družbene vede](https://www.fdv.uni-lj.si/), [Centru za družboslovno informatiko](https://www.fdv.uni-lj.si/raziskovanje/raziskovalni-centri/oddelek-za-sociologijo/center-za-druzboslovno-informatiko).",

@@ -152,6 +152,17 @@ Card format (Gregor's decision): title, one-line hook, what it is, when to use i
 
 ---
 
+## Header link labels
+
+| Button | EN | SL |
+|---|---|---|
+| 1KA | `1KA / SURVEYS` | `1KA / ANKETE` ⚑ |
+| 1KA Panel | `1KA / PANEL` | `1KA / PANEL` |
+| CDI | `CDI / RESEARCH` | `CDI / RAZISKAVE` ⚑ |
+| WebSM | `WebSM / BOOK` | `WebSM / KNJIGA` |
+
+---
+
 ### Not used in cards (unverified or out of scope)
 - 1KA's English interface labels for most settings. The EN help covers only some of them, so the rest are marked (my EN).
 - The Validacija tab (not captured).
