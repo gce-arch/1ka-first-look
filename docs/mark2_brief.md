@@ -25,7 +25,7 @@ You are building Mark II of **1KA First Look / 1KA na prvi pogled** (repo `gce-a
 |---|---|---|
 | hero | Seven basic questionnaire elements | Sedem osnovnih elementov vprašalnika |
 | navigation (nav `aria-label`) | Elements | Elementi |
-| subline | A closer look at the building blocks of a questionnaire. | ⚑ Pobliže spoznajte gradnike vprašalnika. |
+| subline | A closer look at the building blocks of a questionnaire. | ⚑ Pobliže spoznajte gradnike vprašalnika. (removed in Mark VII) |
 | scroll cue | Explore the elements | ⚑ Raziščite elemente |
 
 No visible or `aria` string anywhere may still say "question types" / "tipi vprašanj". Search all JSON, README and the footer.

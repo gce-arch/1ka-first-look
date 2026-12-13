@@ -58,7 +58,6 @@ a:hover>.tip,a:focus-visible>.tip,.theme-toggle:hover>.tip,.theme-toggle:focus-v
 .section-label{font-size:14.3px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;line-height:1.5;color:#93C0EA;margin:24px 0 8px}
 h1,h2,h3,p{margin-top:0}
 h1{max-width:1050px;color:var(--ink-hi);font:300 clamp(35.2px,4.4vw,61.6px)/1.1 Fraunces,Georgia,serif;letter-spacing:-.035em;margin-bottom:8px}
-.hero-subline{font-size:clamp(17.6px,1.65vw,22px);max-width:650px;margin-bottom:4px}
 .scroll-cue{display:inline-flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
 .scroll-cue::after{content:"\2193";font-size:22px}
 #index{position:fixed;right:24px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:4px}
@@ -89,6 +88,9 @@ legend,.question-title{display:block;width:100%;padding:0;margin:0 0 18px;font-s
 .option-row:hover{background:var(--zebra)}
 .option-label{display:flex;align-items:center;gap:12px;min-height:44px;min-width:0;padding:8px 10px;line-height:1.4;cursor:pointer;flex:1}
 .option-label span{overflow-wrap:anywhere}
+.option-label:has(input:disabled){color:var(--paper-muted);cursor:not-allowed}
+input:disabled{cursor:not-allowed;opacity:.55}
+input[type="text"]:disabled{background:rgb(0 0 0 / 6%)}
 input[type="radio"],input[type="checkbox"]{appearance:none;flex:none;width:22px;height:22px;margin:0;border:2px solid var(--paper-muted);background:var(--paper);display:grid;place-content:center;cursor:pointer}
 input[type="radio"]{border-radius:50%}
 input[type="checkbox"]{border-radius:6px}
@@ -162,7 +164,7 @@ footer a{padding:12px 8px;margin:0 -8px}
 @media(min-width:1600px){body{font-size:19.8px}}
 /* Chrome sits 12% quieter and 5% darker, and the info panel sits further back via --info-dim / --info-darken.
    The specimen and all question content stay at full strength; hover and keyboard focus restore dimmed controls. */
-header,#index,footer,#hero h1,.hero-subline,.scroll-cue,.card-title,.card-top .pill-group,.room-stage::before{opacity:var(--chrome-dim);filter:brightness(var(--chrome-darken))}
+header,#index,footer,#hero h1,.scroll-cue,.card-title,.card-top .pill-group,.room-stage::before{opacity:var(--chrome-dim);filter:brightness(var(--chrome-darken))}
 .info{opacity:var(--info-dim);filter:brightness(var(--info-darken))}
 .scroll-cue:hover,.scroll-cue:focus-visible,.card-top .pill-group:hover,.card-top .pill-group:has(:focus-visible){opacity:1;filter:none}
 header:has(.brand:hover,.brand:focus-visible,.language-toggle button:hover,.language-toggle button:focus-visible,.theme-toggle:hover,.theme-toggle:focus-visible,.header-link:hover,.header-link:focus-visible),

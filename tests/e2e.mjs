@@ -17,6 +17,37 @@ const en = JSON.parse(readFileSync(join(ROOT, "data/i18n/en.json"), "utf8"));
 const sl = JSON.parse(readFileSync(join(ROOT, "data/i18n/sl.json"), "utf8"));
 const specimens = JSON.parse(readFileSync(join(ROOT, "data/specimens.json"), "utf8")).specimens;
 
+// Exclusive "None of the above": every other checkbox and the free-text field are unticked, emptied, disabled (so Tab skips them) and readable.
+const exclusiveState = (page, scope) => page.evaluate(scope => {
+  const boxes = [...document.querySelectorAll(`${scope} input[type="checkbox"]`)];
+  const other = document.querySelector(`${scope} .other-input`);
+  return { boxes: boxes.map(b => ({ checked: b.checked, disabled: b.disabled })), other: other ? { disabled: other.disabled, value: other.value } : null };
+}, scope);
+async function exclusiveLocked(page, scope, noneIndex, tag) {
+  const st = await exclusiveState(page, scope);
+  eq(st.boxes.map((b, i) => [b.checked, b.disabled, i === noneIndex]), st.boxes.map((b, i) => i === noneIndex ? [true, false, true] : [false, true, false]), `${tag} locked boxes`);
+  eq(st.other, { disabled: true, value: "" }, `${tag} locked other field`);
+  const css = await page.evaluate(scope => {
+    const dis = document.querySelector(`${scope} input[type="checkbox"]:disabled`);
+    const label = dis.closest("label");
+    const text = dis.closest(".option-row").querySelector(".option-label span");
+    const out = getComputedStyle(text);
+    return { color: out.color, opacity: getComputedStyle(label).opacity, cursor: getComputedStyle(label).cursor };
+  }, scope);
+  check(css.opacity === "1" && css.cursor === "not-allowed", `${tag} disabled label stays readable (${JSON.stringify(css)})`);
+  // Tab from the None option must never land on a disabled control.
+  await page.locator(`${scope} input[type="checkbox"]`).nth(noneIndex).focus();
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press("Shift+Tab");
+    const onDisabled = await page.evaluate(() => document.activeElement?.disabled === true);
+    check(!onDisabled, `${tag} Tab reached a disabled control`);
+  }
+}
+async function exclusiveUnlocked(page, scope, tag) {
+  const st = await exclusiveState(page, scope);
+  check(st.boxes.every(b => !b.disabled) && (!st.other || !st.other.disabled), `${tag} unlocked after None unticked`);
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--no-sandbox"] });
 const results = [];
 const check = (condition, message) => { if (!condition) throw new Error(message); };
@@ -157,7 +188,7 @@ async function contrastAudit(page, selectors, { icons = false } = {}) {
   return { ...worst, count };
 }
 
-const TEXT_SELECTORS = "h1,.hero-subline,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
+const TEXT_SELECTORS = "h1,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
 
 const tests = [];
 const test = (id, name, themes, fn) => tests.push({ id, name, themes, fn });
@@ -285,13 +316,14 @@ test("9", "Number range hint, no placeholder, and role=status message", THEMES, 
   const input = s.page.locator("#number-answer");
   const status = s.page.locator("#number-status");
   eq(await input.getAttribute("placeholder"), null, "no placeholder");
-  eq(await s.page.locator("#number-range").textContent(), "1906–2012", "range hint");
+  eq(await s.page.locator("#number-range").textContent(), "Min. 1906, max. 2012", "range hint");
   eq(await status.getAttribute("role"), "status", "status role");
   eq(await status.textContent(), "", "empty on load");
   await input.fill("1990"); eq(await status.textContent(), "", "valid 1990");
   await input.fill("1905"); eq(await status.textContent(), "Please enter a year between 1906 and 2012.", "below min");
   await input.fill("2013"); eq(await status.textContent(), "Please enter a year between 1906 and 2012.", "above max");
   await setLang(s.page, "sl");
+  eq(await s.page.locator("#number-range").textContent(), "Min. 1906, maks. 2012", "SL range hint");
   eq(await s.page.locator("#number-status").textContent(), "Vpišite letnico med 1906 in 2012.", "SL error");
   await s.page.locator("#number-answer").fill("2012"); eq(await s.page.locator("#number-status").textContent(), "", "valid 2012");
   await s.close();
@@ -307,7 +339,7 @@ test("10", "Text size toggle keeps the text", THEMES, async theme => {
   await s.close();
 });
 
-const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [4, 3], if: [3, 5] };
+const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [4, 3], if: [2, 6] };
 test("11", "Reduced motion, info cards, footer", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), reduced: true });
   eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => en.spec[id].title), "element names on the example cards");
@@ -334,7 +366,7 @@ test("M1", "Hero numbers, no overflow, rail clear of text", THEMES, async theme 
         range.selectNodeContents(document.querySelector("#intro .intro-copy"));
         const rail = document.querySelector("#index");
         const fixed = getComputedStyle(rail).position === "fixed";
-        const overlap = fixed && [...rail.querySelectorAll("a")].some(a => { const b = a.getBoundingClientRect(); return ["h1", ".hero-subline", ".scroll-cue"].some(sel => { const t = rect(sel); return b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top; }); });
+        const overlap = fixed && [...rail.querySelectorAll("a")].some(a => { const b = a.getBoundingClientRect(); return ["h1", ".scroll-cue"].some(sel => { const t = rect(sel); return b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top; }); });
         const brands = [...document.querySelectorAll("body *")].filter(item => item.children.length === 0 && item.textContent.trim() === document.title && item.getBoundingClientRect().top < card.top).length;
         return { h1In: h1.left >= 0 && h1.right <= innerWidth, noScroll: document.documentElement.scrollWidth <= innerWidth, overlap, cardTop: card.top, cardBottom: card.bottom, heroBottom: hero.bottom, firstLineBottom: range.getClientRects()[0].bottom, brands };
       });
@@ -354,7 +386,8 @@ test("M2", "Wording, no 'question types'", THEMES, async theme => {
     const s = await open({ hash: hashFor(lang, theme) });
     const data = lang === "en" ? en : sl;
     const body = (await allText(s.page)) + (await labels(s.page)).join("\n");
-    for (const key of ["hero", "subline", "scroll"]) check(body.includes(data.ui[key]), `${lang} missing ${key}`);
+    for (const key of ["hero", "scroll"]) check(body.includes(data.ui[key]), `${lang} missing ${key}`);
+    check(data.ui.subline === undefined && await s.page.locator(".hero-subline").count() === 0, `${lang} header subline must be removed`);
     eq(await s.page.getAttribute("#index", "aria-label"), data.ui.navigation, `${lang} nav label`);
     check(!/question types|tipi vprašanj/i.test(body), `${lang} still says question types`);
     await s.close();
@@ -985,7 +1018,9 @@ test("N9", "EN mode shows no in 1KA captions and none of the Slovenian setting n
     }
   }
   check(!blob.includes("in 1KA:"), "in 1KA: still visible in EN");
-  eq(slNames.filter(name => showsText(blob, name)), [], "nameSl strings in EN mode");
+  // The required English range hint "Min. 1906, max. 2012" shares the word "Min" with the Slovenian name "Min.".
+  const hintFree = blob.split(en.ui.numberHint.replace("{lo}", "1906").replace("{hi}", "2012")).join("");
+  eq(slNames.filter(name => showsText(hintFree, name)), [], "nameSl strings in EN mode");
   eq(await s.page.$$eval(".type-caption, .setting-sub, [lang='sl']:not(.language-toggle button)", items => items.length), 0, "caption elements");
   await s.close();
 });
@@ -1073,18 +1108,18 @@ test("N11", "Rail icons: ABC for text, 123 for number, same size and stroke as t
 
 test("N12", "IF card: Basic / Condition types, five condition types, note removed", THEMES, async theme => {
   const expected = {
-    en: { toggle: ["Basic", "Condition types"], title: "Condition settings", types: [["Question", "Answer to an earlier question, e.g. Q1 = [1]", "Vprašanje"], ["Random groups", "Groups by sequence number, e.g. for experiments", "Naključne skupine"], ["Calculation", "Calculation based on answer values", "Kalkulacija"], ["Quota", "Respondent limit: whole survey or one answer", "Kvota"], ["Device", "Computer, Phone, Tablet or Robot", "Naprava"]] },
-    sl: { toggle: ["Osnovno", "Vrste pogojev"], title: "Ključne nastavitve 1KA", types: [["Vprašanje", "Odgovor na prejšnje vprašanje, npr. Q1 = [1]"], ["Naključne skupine", "Skupine po zaporedni številki (Število skupin), npr. za poskuse"], ["Kalkulacija", "Izračun na podlagi vrednosti odgovorov"], ["Kvota", "Omejitev števila respondentov za celotno anketo ali posamezen odgovor"], ["Naprava", "Računalnik, Telefon, Tablica, Robot"]] }
+    en: { toggle: ["Basic", "Condition types"], title: "Condition settings", types: [["Question", "Answer to an earlier question, e.g. Q1 = [1]", "Vprašanje"], ["Random groups", "Groups by sequence number, e.g. for experiments", "Naključne skupine"], ["Calculation", "Calculation based on answer values", "Kalkulacija"], ["Quota", "Respondent limit: whole survey or one answer", "Kvota"], ["Device", "Computer, Phone, Tablet or Robot", "Naprava"], ["Follow-up condition", "IF→ on an answer option", "Nadaljevalni pogoj"]] },
+    sl: { toggle: ["Osnovno", "Vrste pogojev"], title: "Ključne nastavitve 1KA", types: [["Vprašanje", "Odgovor na prejšnje vprašanje, npr. Q1 = [1]"], ["Naključne skupine", "Skupine po zaporedni številki (Število skupin), npr. za poskuse"], ["Kalkulacija", "Izračun na podlagi vrednosti odgovorov"], ["Kvota", "Omejitev števila respondentov za celotno anketo ali posamezen odgovor"], ["Naprava", "Računalnik, Telefon, Tablica, Robot"], ["Nadaljevalni pogoj", "IF→ pri odgovoru"]] }
   };
   const s = await open({ hash: hashFor("en", theme) });
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
     const want = expected[lang];
     eq(await s.page.$$eval("#if .level-toggle button", items => items.map(item => item.textContent)), want.toggle, `${lang} toggle labels`);
-    eq(await s.page.locator("#if .settings li").count(), 3, `${lang} Basic rows`);
+    eq(await s.page.locator("#if .settings li").count(), 2, `${lang} Basic rows`);
     eq(await s.page.locator("#if .section-label").last().textContent(), want.title, `${lang} settings heading`);
     await s.page.locator("#if .level-toggle button").nth(1).click();
-    eq(await s.page.locator("#if .settings li").count(), 5, `${lang} condition type rows`);
+    eq(await s.page.locator("#if .settings li").count(), 6, `${lang} condition type rows`);
     eq(await s.page.locator("#if .settings-note").count(), 0, "advanced note");
     const rows = await s.page.$$eval("#if .settings li", items => items.map(item => ({ main: item.querySelector(".setting-main")?.textContent ?? item.querySelector(".setting-name").textContent, sub: item.querySelector(".setting-sub")?.textContent ?? null, desc: item.querySelector(".setting-desc").textContent, height: item.querySelector(".setting-desc").getBoundingClientRect().height, lang: item.querySelector("[lang='sl']")?.textContent ?? null })));
     eq(rows.map(row => [row.main, row.desc]), want.types.map(([name, desc]) => [name, desc]), `${lang} rows`);
@@ -1102,13 +1137,13 @@ test("N12", "IF card: Basic / Condition types, five condition types, note remove
 
 test("N13", "Official 1KA English names and values in EN mode", THEMES, async theme => {
   const expected = {
-    intro: [[["Line after label", "Default"], ["Question is mandatory", "Off"]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
+    intro: [[["Line after label", "Default (line shown)"], ["Question is mandatory", "Off"]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
     single: [[["Layout", "Vertical"], ["Order answers", "Fixed"], ["Ordinal / Nominal", "Ordinal"]], [["Multiple columns", "No"], ["Preset answer", "No"], ["Show results", "Off"]]],
     multi: [[["Note for respondents", "Several answers possible"], ["Layout", "Vertical"]], [["Limit maximum selected answers", "No"], ["Limit minimum selected answers", "No"], ["Hide checkbox buttons", "Off"]]],
-    grid: [[["Answers", "3"], ["Repeat header row", "No"]], [["Optimization of 'Table' on desktop computer", "Default"], ["Optimization of 'Table' on mobile device", "Default"], ["Preset answer", "No"]]],
+    grid: [[["Answers", "3"], ["Repeat header row", "No"]], [["Optimization of 'Table' on desktop computer", "Default (rows and columns in a table)"], ["Optimization of 'Table' on mobile device", "Default (each item with its own answers)"], ["Preset answer", "No"]]],
     text: [[["Size", "Three lines"], ["Width", "60"], ["Boxes", "1"]], [["List of previous answers under the question", "Off"], ["Disabled question", "Off"], ["Hide question for respondents", "Off"]]],
     number: [[["Integer digits / Decimal digits", "4 / 0"], ["Lower limit", "1906"], ["Upper limit", "2012"], ["Display limits", "On"]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
-    if: [[["Condition", "An earlier answer = or ≠ a value; join several with AND or OR"], ["Display conditional content", "If condition is met · Always · Never"], ["Follow-up condition", "IF→ on an answer option"]]]
+    if: [[["Condition", "Q1 = [1] (Coffee)"], ["Display conditional content", "If condition is met"]]]
   };
   const s = await open({ hash: hashFor("en", theme) });
   const read = id => s.page.$$eval(`#${id} .settings li`, items => items.map(item => [item.querySelector(".setting-main").textContent, item.querySelector(".setting-value")?.textContent ?? ""]));
@@ -1136,9 +1171,9 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
   });
   eq(slBasic.intro.find(row => row[0] === "Vprašanje je obvezno"), ["Vprašanje je obvezno", "Izklopljeno"], "mandatory SL value");
   eq(slBasic.single.find(row => row[0] === "Ordinalna / Nominalna"), ["Ordinalna / Nominalna", "Ordinalna"], "ordinal SL value");
-  eq(slBasic.number, [["Št. celih mest / Št. decimalnih mest", "4 / 0"], ["Min", "1906"], ["Max", "2012"], ["Prikaži meje pri izpolnjevanju", "Vklopljeno"]], "number SL Basic rows");
-  eq(slBasic.if[0], ["Pogoj", "Prejšnji odgovor = ali ≠ vrednost; več pogojev združite z AND ali OR"], "condition SL value");
-  eq(slBasic.if.length, 3, "IF Basic still has three rows");
+  eq(slBasic.number, [["Št. celih mest / Št. decimalnih mest", "4 / 0"], ["Min.", "1906"], ["Maks.", "2012"], ["Prikaži meje pri izpolnjevanju", "Vklopljeno"]], "number SL Basic rows");
+  eq(slBasic.if, [["Pogoj", "Q1 = [1] (Kavo)"], ["Prikaži vsebino pogoja", "Glede na pogoj"]], "IF Basic SL rows");
+  eq(slBasic.intro[0], ["Črta za nagovorom", "Privzeto (črta je prikazana)"], "SL line value");
   await s.close();
 });
 
@@ -1374,7 +1409,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   // Top-of-page chrome, #intro info panel, and #intro specimen
   const chromeTop = await readBatch([
     "header", ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
-    "#hero h1", ".hero-subline", ".scroll-cue", "#index", "#index a", "#intro .card-title"
+    "#hero h1", ".scroll-cue", "#index", "#index a", "#intro .card-title"
   ]);
   const infoTop = await readBatch(["#intro .info", "#intro .hook", "#intro .section-label", "#intro .info .pill-group", "#intro .manual a"]);
   const questionTop = await readBatch(["#intro .specimen", "#intro .intro-copy"]);
@@ -1671,24 +1706,38 @@ test("V2", "Exclusive None of the above in multi and IF coffee; None of the abov
     await multiBoxes.nth(2).check();
     await multiBoxes.nth(5).check();
     eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, false, false, false, false, true], `${lang} multi None clears others`);
+    await exclusiveLocked(s.page, "#multi", 5, `${lang} multi`);
+    await multiBoxes.nth(5).uncheck();
+    await exclusiveUnlocked(s.page, "#multi", `${lang} multi`);
     await multiBoxes.nth(1).check();
-    eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, true, false, false, false, false], `${lang} multi option clears None`);
-    await multiBoxes.nth(5).check();
+    eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, true, false, false, false, false], `${lang} multi option ticks after unlock`);
+    await multiBoxes.nth(1).uncheck();
+    await multiBoxes.nth(4).check();
     await s.page.locator("#multi .other-input").fill("tea");
-    eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, false, false, false, true, false], `${lang} multi Other typing clears None`);
+    await multiBoxes.nth(5).check();
+    eq(await s.page.locator("#multi .other-input").inputValue(), "", `${lang} multi None clears Other text`);
+    await exclusiveLocked(s.page, "#multi", 5, `${lang} multi`);
+    await multiBoxes.nth(5).uncheck();
+    await exclusiveUnlocked(s.page, "#multi", `${lang} multi`);
+    await multiBoxes.nth(4).check();
+    eq(await s.page.$$eval('#multi input[type="checkbox"]', items => items.map(i => i.checked)), [false, false, false, false, true, false], `${lang} multi Other ticks`);
 
     const coffeeBoxes = s.page.locator('input[name="if-follow-coffee"]');
     await coffeeBoxes.nth(0).check();
     await coffeeBoxes.nth(1).check();
     await coffeeBoxes.nth(3).check();
     eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [false, false, false, true], `${lang} coffee None clears others`);
-    await coffeeBoxes.nth(0).check();
-    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [true, false, false, false], `${lang} coffee Milk clears None`);
-    await coffeeBoxes.nth(3).check();
+    await exclusiveLocked(s.page, "#if", 3, `${lang} coffee`);
+    await coffeeBoxes.nth(3).uncheck();
+    await exclusiveUnlocked(s.page, "#if", `${lang} coffee`);
+    await coffeeBoxes.nth(2).check();
     await s.page.locator("#if .other-input").fill("cardamom");
-    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [false, false, true, false], `${lang} coffee Other typing clears None`);
+    await coffeeBoxes.nth(3).check();
+    eq(await s.page.locator("#if .other-input").inputValue(), "", `${lang} coffee None clears Other text`);
+    await exclusiveLocked(s.page, "#if", 3, `${lang} coffee`);
     await setLang(s.page, lang === "en" ? "sl" : "en");
-    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [false, false, true, false], "coffee ticks survive lang switch");
+    eq(await s.page.$$eval('input[name="if-follow-coffee"]', items => items.map(i => i.checked)), [false, false, false, true], "coffee ticks survive lang switch");
+    await exclusiveLocked(s.page, "#if", 3, `${lang} coffee after language switch`);
     await s.close();
   }
 });
@@ -2117,6 +2166,38 @@ test("VI9", "Document title exists and number input sets aria-invalid when out o
   eq(await input.getAttribute("aria-invalid"), "true", `${theme} invalid persists across lang`);
   await s.page.locator("#number-answer").fill("1990");
   eq(await s.page.locator("#number-answer").getAttribute("aria-invalid"), null, `${theme} cleared aria-invalid`);
+  await s.close();
+});
+
+test("W1", "Slovenian mode: no visible text in any state contains x or X", THEMES, async theme => {
+  const s = await open({ hash: hashFor("sl", theme), w: 1280, h: 800 });
+  const seen = new Set();
+  const scan = async tag => {
+    const text = await s.page.evaluate(() => [document.title, document.body.innerText, ...[...document.querySelectorAll("[aria-label],[title]")].flatMap(e => [e.getAttribute("aria-label"), e.getAttribute("title")]), ...[...document.querySelectorAll("input[type=text],textarea")].map(e => e.getAttribute("placeholder"))].filter(Boolean).join("\n"));
+    for (const line of text.split("\n")) if (/x/i.test(line) && !seen.has(line)) { seen.add(line); throw new Error(`${tag}: Slovenian text contains x: ${JSON.stringify(line)}`); }
+  };
+  await scan("initial");
+  for (const id of IDS) {
+    // every toggle in the room, in both positions
+    const groups = await s.page.locator(`#${id} .pill-group`).count();
+    for (let g = 0; g < groups; g++) {
+      const buttons = await s.page.locator(`#${id} .pill-group`).nth(g).locator("button").count();
+      for (let b = 0; b < buttons; b++) {
+        await s.page.locator(`#${id} .pill-group`).nth(g).locator("button").nth(b).click();
+        await scan(`${id} toggle ${g}/${b}`);
+      }
+    }
+    for (const lvl of [1, 0]) { await s.page.locator(`#${id} .level-toggle button`).nth(lvl).click(); await scan(`${id} level ${lvl}`); }
+  }
+  // answer states: None ticked, each drink, invalid year
+  await s.page.locator('#multi input[type="checkbox"]').nth(5).check(); await scan("multi None");
+  for (let i = 0; i < 5; i++) { await s.page.locator(`#if input[name="if-driver"][value="${i}"]`).check(); await scan(`if drink ${i}`); }
+  await s.page.locator('#if input[name="if-driver"][value="0"]').check();
+  await s.page.locator('input[name="if-follow-coffee"]').nth(3).check(); await scan("if coffee None");
+  await s.page.locator("#number-answer").fill("1800"); await scan("number error");
+  // every Slovenian string shipped in the data, except URLs
+  const strings = flat(sl).filter(([key, value]) => typeof value === "string" && !/\.(url|conditions|nameEn)$/.test(key) && !/^https?:/.test(value));
+  for (const [key, value] of strings) check(!/x/i.test(value), `sl.json ${key} contains x: ${value}`);
   await s.close();
 });
 
