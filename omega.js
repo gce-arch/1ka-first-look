@@ -5,7 +5,7 @@
   const REDUCE = "(prefers-reduced-motion: reduce)";
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
   const isTyping = el => Boolean(el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(radio|checkbox|button|submit|reset)$/i.test(el.type))));
-  const REST_GX = 50, REST_GY = -16, MAX_TILT = 3.5;
+  const REST_GX = 50, REST_GY = -16, MAX_TILT = 1.75;
   const stats = window.omega = { frames: 0, draws: 0, pauses: 0, running: false, active: false };
   const PANES = "header,#index,.specimen";
   const LAYERS = [[0.26, 0.35, 140, 0.6], [0.3, 0.5, 70, 1], [0.36, 0.7, 30, 1.5]]; // [alpha, depth, count, radius]
