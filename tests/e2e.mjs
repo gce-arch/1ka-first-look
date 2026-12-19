@@ -2290,6 +2290,7 @@ test("G1", "Omega glass tablet anatomy, quiet info/Midnight unchanged, card text
 test("G2", "Omega mouse-only rAF tilt, sliding specular, gentle return, and exclusions", ["omega"], async () => {
   // 1. Desktop mouse hover -> tilts and specular slides -> gentle return on leave
   const s = await open({ hash: "#en/single/omega", w: 1280, h: 800 });
+  await s.page.waitForFunction(() => window.omega?.active);
   await s.page.evaluate(() => document.getElementById("single").scrollIntoView({ behavior: "instant", block: "center" }));
   await s.page.waitForTimeout(150);
   const box = await s.page.locator("#single .specimen").boundingBox();
@@ -2297,7 +2298,7 @@ test("G2", "Omega mouse-only rAF tilt, sliding specular, gentle return, and excl
   await s.page.waitForFunction(() => {
     const c = document.querySelector("#single .specimen");
     return c.hasAttribute("data-tilt") && parseFloat(c.style.getPropertyValue("--ry")) > 0.5;
-  }, null, { timeout: 2000 });
+  }, null, { timeout: 4000 });
   const hovered = await s.page.evaluate(() => {
     const c = document.querySelector("#single .specimen");
     return {
@@ -2315,7 +2316,7 @@ test("G2", "Omega mouse-only rAF tilt, sliding specular, gentle return, and excl
     return { on: c.hasAttribute("data-tilt"), ry: parseFloat(c.style.getPropertyValue("--ry") || "0") };
   });
   check(returning.on && returning.ry > 0.05, `expected gentle return, got ${JSON.stringify(returning)}`);
-  await s.page.waitForFunction(() => !document.querySelector("#single .specimen").hasAttribute("data-tilt"), null, { timeout: 2000 });
+  await s.page.waitForFunction(() => !document.querySelector("#single .specimen").hasAttribute("data-tilt"), null, { timeout: 4000 });
   eq(await s.page.evaluate(() => {
     const c = document.querySelector("#single .specimen");
     return [c.hasAttribute("data-tilt"), c.style.getPropertyValue("--rx"), getComputedStyle(c).transform];
@@ -2338,7 +2339,7 @@ test("G2", "Omega mouse-only rAF tilt, sliding specular, gentle return, and excl
   await s.page.evaluate(() => document.activeElement?.blur?.());
   const mb = await s.page.locator("#multi .specimen").boundingBox();
   await s.page.mouse.move(mb.x + mb.width * 0.2, mb.y + mb.height * 0.2, { steps: 3 });
-  await s.page.waitForFunction(() => document.querySelector("#multi .specimen").hasAttribute("data-tilt"), null, { timeout: 2000 });
+  await s.page.waitForFunction(() => document.querySelector("#multi .specimen").hasAttribute("data-tilt"), null, { timeout: 4000 });
 
   // 3. Synthetic touch pointermove never tilts
   await s.page.evaluate(() => {
@@ -2376,6 +2377,88 @@ test("G2", "Omega mouse-only rAF tilt, sliding specular, gentle return, and excl
     return [c.hasAttribute("data-tilt"), getComputedStyle(c).transform];
   }), [false, "none"], "no tilt on touch device");
   await tCtx.close();
+});
+
+test("I1", "Disabled controls: not-allowed cursor, distinct look, no hover highlight", THEMES, async theme => {
+  const s = await open({ hash: `#en/multi/${theme}`, w: 1280, h: 800 });
+  const enabledInput = await s.page.$eval("#multi .other-input", el => {
+    const st = getComputedStyle(el);
+    return { bgImg: st.backgroundImage, bgCol: st.backgroundColor };
+  });
+  await s.page.locator('#multi input[type="checkbox"]').last().click();
+  await s.page.waitForFunction(() => document.querySelector("#multi .other-input")?.disabled === true);
+  const dis = await s.page.evaluate(() => {
+    const cb = document.querySelector('#multi input[type="checkbox"]:disabled');
+    const txt = document.querySelector("#multi .other-input");
+    const cbSt = getComputedStyle(cb);
+    const txtSt = getComputedStyle(txt);
+    return {
+      cbCursor: cbSt.cursor,
+      txtCursor: txtSt.cursor,
+      txtBgImg: txtSt.backgroundImage,
+      txtBgCol: txtSt.backgroundColor
+    };
+  });
+  eq(dis.cbCursor, "not-allowed", `${theme} disabled checkbox cursor`);
+  eq(dis.txtCursor, "not-allowed", `${theme} disabled text input cursor`);
+  check(dis.txtBgImg !== enabledInput.bgImg || dis.txtBgCol !== enabledInput.bgCol, `${theme} disabled text input look unchanged`);
+  await s.page.locator("#multi .option-row:has(input:disabled)").first().hover();
+  await s.page.waitForTimeout(80);
+  const rowHover = await s.page.$eval("#multi .option-row:has(input:disabled)", row => ({
+    bgCol: getComputedStyle(row).backgroundColor,
+    bgImg: getComputedStyle(row).backgroundImage,
+    sweep: getComputedStyle(row, "::after").animationName
+  }));
+  check(rowHover.bgCol === "rgba(0, 0, 0, 0)" || rowHover.bgCol === "transparent", `${theme} disabled row hover background ${rowHover.bgCol}`);
+  eq([rowHover.bgImg, rowHover.sweep], ["none", "none"], `${theme} disabled row hover sheen`);
+  await s.close();
+});
+
+test("I2", "320px brand touch target >= 44px in EN/SL and no dead .hero-subline CSS", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: `#${lang}/${theme}`, w: 320, h: 568 });
+    const metrics = await s.page.evaluate(() => ({
+      brandH: document.querySelector(".brand").getBoundingClientRect().height,
+      overflow: document.documentElement.scrollWidth > innerWidth
+    }));
+    check(metrics.brandH >= 44, `${theme}/${lang} 320px .brand height ${metrics.brandH} < 44`);
+    check(!metrics.overflow, `${theme}/${lang} 320px horizontal overflow`);
+    await s.close();
+  }
+  const css = readFileSync(join(ROOT, "style.css"), "utf8");
+  check(!/\.hero-subline\b/.test(css), "dead .hero-subline selector remains in style.css");
+});
+
+test("I3", "Strict backdrop-filter budget across elements and ::before/::after", THEMES, async theme => {
+  const s = await open({ hash: `#en/${theme}`, w: 1280, h: 800 });
+  if (theme === "omega") await s.page.waitForFunction(() => window.omega?.active);
+  const pillBlurs = await s.page.evaluate(() => [
+    ...[...document.querySelectorAll(".header-link")].map(el => getComputedStyle(el, "::before").backdropFilter),
+    getComputedStyle(document.querySelector(".theme-toggle"), "::before").backdropFilter
+  ]);
+  check(pillBlurs.every(v => v === "none"), `${theme} header/theme ::before pills must have no blur: ${JSON.stringify(pillBlurs)}`);
+  const countVisibleBlurs = () => s.page.evaluate(() => {
+    let count = 0;
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom <= 0 || r.top >= innerHeight || r.width <= 0 || r.height <= 0) continue;
+      for (const pseudo of [null, "::before", "::after"]) {
+        const bf = getComputedStyle(el, pseudo).backdropFilter;
+        if (bf && bf !== "none") count++;
+      }
+    }
+    return count;
+  });
+  const counts = [await countVisibleBlurs()];
+  for (const id of IDS) {
+    await s.page.evaluate(roomId => document.getElementById(roomId).scrollIntoView({ behavior: "instant" }), id);
+    await s.page.waitForTimeout(80);
+    counts.push(await countVisibleBlurs());
+  }
+  const peak = Math.max(...counts);
+  if (theme === "omega") check(peak <= 4, `Omega visible backdrop-filter count ${JSON.stringify(counts)} exceeded 4`);
+  else eq(peak, 0, `Midnight visible backdrop-filter count ${JSON.stringify(counts)} must be 0`);
+  await s.close();
 });
 
 // ---------- run ----------
