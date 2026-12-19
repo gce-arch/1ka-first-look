@@ -23,6 +23,10 @@ let locales;
 let observer;
 let roomObserver;
 let currentRoom = "";
+const navLinks = new Map();
+const roomEls = new Map();
+let currentLink = null;
+let currentRoomEl = null;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -462,6 +466,8 @@ function navigate(event, id) {
 function createIndex() {
   const nav = document.querySelector("#index");
   nav.replaceChildren();
+  navLinks.clear();
+  currentLink = null;
   nav.setAttribute("aria-label", ui("navigation"));
   for (const specimen of data.specimens) {
     const name = copy(`spec.${specimen.id}.title`);
@@ -472,19 +478,30 @@ function createIndex() {
     const tip = node("span", "tip", name);
     tip.setAttribute("aria-hidden", "true");
     link.append(roomIcon(specimen.id), tip);
-    if (specimen.id === currentRoom) link.setAttribute("aria-current", "true");
+    if (specimen.id === currentRoom) {
+      link.setAttribute("aria-current", "true");
+      currentLink = link;
+    }
     link.addEventListener("click", event => navigate(event, specimen.id));
+    navLinks.set(specimen.id, link);
     nav.append(link);
   }
 }
 
 function setCurrent(id) {
   currentRoom = id;
-  for (const link of document.querySelectorAll("#index a")) {
-    if (link.dataset.room === id) link.setAttribute("aria-current", "true");
-    else link.removeAttribute("aria-current");
+  const nextLink = navLinks.get(id) || null;
+  if (currentLink !== nextLink) {
+    currentLink?.removeAttribute("aria-current");
+    nextLink?.setAttribute("aria-current", "true");
+    currentLink = nextLink;
   }
-  for (const room of document.querySelectorAll(".room")) room.toggleAttribute("data-current", room.id === id);
+  const nextRoom = roomEls.get(id) || null;
+  if (currentRoomEl !== nextRoom) {
+    currentRoomEl?.removeAttribute("data-current");
+    nextRoom?.setAttribute("data-current", "");
+    currentRoomEl = nextRoom;
+  }
 }
 
 function observeRooms() {
@@ -948,6 +965,8 @@ function render() {
   createFooter();
   const gallery = document.querySelector("#gallery");
   gallery.replaceChildren();
+  roomEls.clear();
+  currentRoomEl = null;
   observer?.disconnect();
   if ("IntersectionObserver" in window && !reducedMotion.matches) {
     observer = new IntersectionObserver(entries => {
@@ -965,6 +984,7 @@ function render() {
   const rooms = data.specimens.map(specimen => {
     const room = node("section", "room");
     room.id = specimen.id;
+    roomEls.set(specimen.id, room);
     const stage = node("div", "room-stage");
     stage.append(createCard(specimen));
     room.setAttribute("aria-labelledby", `${specimen.id}-title`);
