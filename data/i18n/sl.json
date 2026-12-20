@@ -24,7 +24,7 @@
     "skip": "Preskoči na vsebino",
     "numberHint": "Min. {lo}, maks. {hi}",
     "numberRangeError": "Vpišite letnico med 1906 in 2012.",
-    "loadError": "Galerije ni bilo mogoče naložiti. Uporabite lokalni spletni strežnik in poskusite znova.",
+    "languageError": "Slovenščine ni bilo mogoče naložiti. Znova izberite SL.",
     "newTab": " (odpre se v novem zavihku)",
     "manual": { "label": "Več v uradnem priročniku 1KA", "url": "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", "conditions": "https://www.1ka.si/d/pomoc/vodic-za-uporabnike/urejanje/vprasalnik/pogoji" },
     "settingsLevel": "Raven nastavitev",

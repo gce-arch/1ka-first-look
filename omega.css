@@ -287,7 +287,7 @@ html[data-theme="omega"] footer{border-top-color:var(--stage-border)}
   html[data-theme="omega"] #index{padding:4px;gap:2px;max-width:calc(100% - 12px)}
   html[data-theme="omega"] .info{padding:16px}
 }
-@media (max-width:1099px){
+@media (max-width:1099px),(max-height:380px){
   html[data-theme="omega"] #index{right:auto;margin:0 auto;width:max-content;max-width:calc(100% - 16px)}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
