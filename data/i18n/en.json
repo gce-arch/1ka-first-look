@@ -24,7 +24,7 @@
     "skip": "Skip to content",
     "numberHint": "Min. {lo}, max. {hi}",
     "numberRangeError": "Please enter a year between 1906 and 2012.",
-    "loadError": "The gallery could not be loaded. Please use a local web server and try again.",
+    "languageError": "Slovenian could not be loaded. Select SL to try again.",
     "newTab": " (opens in a new tab)",
     "manual": { "label": "More in the official 1KA manual", "url": "https://www.oneclicksurvey.com/d/help/manuals/question-types", "conditions": "https://www.oneclicksurvey.com/d/help/user-guide/edit/questionnaire/conditions" },
     "settingsLevel": "Settings level",

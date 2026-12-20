@@ -23,6 +23,7 @@ let locales;
 let observer;
 let roomObserver;
 let currentRoom = "";
+let lastInteractionRoom = "";
 const navLinks = new Map();
 const roomEls = new Map();
 let currentLink = null;
@@ -79,7 +80,6 @@ function focusKey(element, key) {
   return element;
 }
 
-let slRaw;
 let slPromise;
 let langSeq = 0;
 
@@ -116,31 +116,38 @@ async function fetchJson(url) {
 }
 
 function ensureLanguage(lang) {
-  if (lang !== "sl" || locales?.sl) return null;
-  if (slRaw) {
-    locales.sl = translationWithFallback(locales.en, slRaw);
-    return null;
-  }
-  if (!slPromise) {
-    slPromise = fetchJson("data/i18n/sl.json").then(raw => { slRaw = raw; return raw; }).catch(error => { slPromise = null; throw error; });
-  }
-  return slPromise.then(raw => {
-    locales.sl ??= translationWithFallback(locales.en, raw);
-  });
+  if (lang !== "sl" || locales.sl) return null;
+  slPromise ??= fetchJson("data/i18n/sl.json")
+    .then(raw => { locales.sl = translationWithFallback(locales.en, raw); })
+    .finally(() => { slPromise = null; });
+  return slPromise;
+}
+
+function languageError() {
+  setHash(parseHash()?.room || "");
+  const notice = document.querySelector("#language-error");
+  notice.textContent = ui("languageError");
 }
 
 async function switchLanguage(language) {
   const seq = ++langSeq;
+  document.querySelector("#language-error").textContent = "";
   if (state.language === language) return;
-  const pending = ensureLanguage(language);
-  if (pending) {
-    await pending;
-    if (seq !== langSeq) return;
+  try {
+    await ensureLanguage(language);
+  } catch {
+    if (seq === langSeq) languageError();
+    return;
   }
+  if (seq !== langSeq) return;
+  // Reaching the header scrolls the example out of view. Remember it independently of the scroll observer.
+  const linkedRoom = parseHash()?.room || "";
+  const room = lastInteractionRoom || linkedRoom;
   state.language = language;
-  setHash(parseHash()?.room || "");
+  setHash(linkedRoom ? room : "");
   render();
-  document.querySelector(`[data-focus="language-${language}"]`)?.focus();
+  if (room) goToRoom(room, true);
+  else document.querySelector(`[data-focus="language-${language}"]`)?.focus({ preventScroll: true });
 }
 
 function loadOmega() {
@@ -408,6 +415,7 @@ function createHeader() {
   brand.dataset.room = "";
   brand.addEventListener("click", event => {
     event.preventDefault();
+    lastInteractionRoom = "";
     setHash("");
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
   });
@@ -460,7 +468,18 @@ function createHero() {
 function navigate(event, id) {
   event.preventDefault();
   setHash(id);
-  document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+  goToRoom(id, reducedMotion.matches);
+}
+
+function goToRoom(id, instant, focus = true) {
+  const target = roomEls.get(id);
+  if (!target) return;
+  observer?.unobserve(target);
+  target.classList.remove("entrance-ready", "entrance-visible");
+  target.style.removeProperty("transition-delay");
+  setCurrent(id);
+  if (focus) document.getElementById(`${id}-title`).focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: instant ? "instant" : "smooth", block: "start" });
 }
 
 function createIndex() {
@@ -893,8 +912,9 @@ function createQuestion(specimen, card) {
       const year = Number(trimmed);
       return year >= specimen.min && year <= specimen.max;
     };
-    const syncStatus = () => {
-      const valid = validYear(state.number);
+    const syncStatus = (editing = false) => {
+      const partial = editing && /^\d{1,3}$/.test(state.number.trim());
+      const valid = partial || validYear(state.number);
       status.textContent = valid ? "" : ui("numberRangeError");
       if (valid) input.removeAttribute("aria-invalid");
       else input.setAttribute("aria-invalid", "true");
@@ -902,8 +922,9 @@ function createQuestion(specimen, card) {
     syncStatus();
     input.addEventListener("input", () => {
       state.number = input.value;
-      syncStatus();
+      syncStatus(true);
     });
+    input.addEventListener("blur", () => syncStatus());
     card.append(label, input, rangeHint, status);
   } else if (id === "if") {
     const fieldset = node("fieldset");
@@ -926,6 +947,7 @@ function createCard(specimen) {
   const top = node("div", "card-top");
   const title = el("h2", "card-title", `spec.${specimen.id}.title`);
   title.id = `${specimen.id}-title`;
+  title.tabIndex = -1;
   top.append(title);
   const id = specimen.id;
   if (id === "single" || id === "multi") {
@@ -956,6 +978,7 @@ function createCard(specimen) {
 }
 
 function render() {
+  document.querySelector("#language-error").textContent = "";
   document.documentElement.lang = state.language;
   document.title = ui("brand");
   updateSkipLink();
@@ -1012,38 +1035,33 @@ function applyHash(parsed, instant = false) {
   state.language = parsed.language;
   setTheme(parsed.theme, !instant && !languageChanged && !parsed.room);
   if (languageChanged) render();
-  if (parsed.room) {
-    const target = document.getElementById(parsed.room);
-    if (target) {
-      observer?.unobserve(target);
-      target.classList.remove("entrance-ready", "entrance-visible");
-      target.style.removeProperty("transition-delay");
-      setCurrent(parsed.room);
-      target.scrollIntoView(instant ? { behavior: "instant" } : undefined);
-    }
-  }
+  lastInteractionRoom = "";
+  if (parsed.room) goToRoom(parsed.room, instant || reducedMotion.matches, false);
 }
 
 function readHash(instant = false) {
   const parsed = parseHash();
   if (!parsed) return;
+  const seq = ++langSeq;
   const pending = ensureLanguage(parsed.language);
-  if (pending) return pending.then(() => applyHash(parseHash(), instant));
+  if (pending) return pending.then(
+    () => { if (seq === langSeq) applyHash(parseHash(), instant); },
+    () => { if (seq === langSeq) languageError(); }
+  );
   applyHash(parsed, instant);
 }
 
 async function start() {
+  const boot = hashParts();
+  const bootLang = boot?.language || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
   try {
-    const boot = hashParts();
     const bootTheme = boot?.theme || defaultTheme;
-    const bootLang = boot?.language || (navigator.language.toLowerCase().startsWith("sl") ? "sl" : "en");
     if (bootLang === "sl") {
       const [en, sl, specimens] = await Promise.all([
         fetchJson("data/i18n/en.json"),
         fetchJson("data/i18n/sl.json"),
         fetchJson("data/specimens.json")
       ]);
-      slRaw = sl;
       locales = { en, sl: translationWithFallback(en, sl) };
       data = specimens;
     } else {
@@ -1058,12 +1076,9 @@ async function start() {
     setTheme(bootTheme, false);
     render();
     readHash(true);
-    if (bootLang === "en" && !slPromise) {
-      setTimeout(() => {
-        if (!slRaw && !slPromise) {
-          slPromise = fetchJson("data/i18n/sl.json").then(raw => { slRaw = raw; return raw; }).catch(() => { slPromise = null; });
-        }
-      }, 500);
+    if (bootLang === "en") {
+      // A failed prefetch is retried when Slovenian is requested.
+      setTimeout(() => ensureLanguage("sl")?.catch(() => {}), 500);
     }
     const initialRoom = parseHash()?.room;
     if (initialRoom) {
@@ -1087,6 +1102,9 @@ async function start() {
     };
     document.addEventListener("pointerover", handleTip);
     document.addEventListener("focusin", handleTip);
+    document.querySelector("#gallery").addEventListener("focusin", event => {
+      lastInteractionRoom = event.target.closest(".room")?.id || "";
+    });
     window.addEventListener("hashchange", () => readHash());
     matchMedia("(max-width: 600px)").addEventListener("change", event => {
       const next = event.matches ? "phone" : "pc";
@@ -1094,7 +1112,14 @@ async function start() {
     });
   } catch (error) {
     console.error("Could not load local gallery data.", error);
-    if (locales) document.querySelector("#gallery").append(node("p", "", ui("loadError")));
+    // The locale files themselves may be unavailable.
+    document.documentElement.lang = bootLang;
+    const sl = bootLang === "sl";
+    const message = node("p", "", sl ? "Galerije ni bilo mogoče naložiti." : "The gallery could not be loaded.");
+    message.setAttribute("role", "alert");
+    const retry = node("button", "", sl ? "Poskusi znova" : "Try again");
+    retry.addEventListener("click", () => location.reload());
+    document.querySelector("#hero").replaceChildren(message, retry);
   }
 }
 

@@ -2461,6 +2461,81 @@ test("I3", "Strict backdrop-filter budget across elements and ::before/::after",
   await s.close();
 });
 
+test("R1", "Keyboard navigation, year editing and language return", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 390, h: 844, reduced: true });
+  const { page } = s;
+  await page.locator('#index [data-room="number"]').focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  const input = page.locator("#number-answer");
+  check(await input.evaluate(el => el === document.activeElement && el.getBoundingClientRect().top < innerHeight), "Tab should reach the visible year field");
+  const status = page.locator("#number-status");
+  for (const digit of "1990") {
+    await page.keyboard.press(digit);
+    eq(await status.textContent(), "", "no warning during valid year entry");
+    eq(await input.getAttribute("aria-invalid"), null, "partial year is not marked invalid");
+  }
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Tab");
+  eq(await status.textContent(), en.ui.numberRangeError, "incomplete year on blur");
+  await input.fill("1990");
+  await setLang(page, "sl");
+  eq(await input.inputValue(), "1990", "answer retained");
+  eq(await page.evaluate(() => [document.documentElement.lang, document.activeElement.id]), ["sl", "number-title"], "focus returned to translated example");
+  const bounds = await input.boundingBox();
+  check(bounds.y >= 0 && bounds.y + bounds.height <= 844, "translated year field in view");
+  await page.locator("#text-answer").fill("coffee");
+  await setLang(page, "en");
+  eq(await page.evaluate(() => document.activeElement.id), "text-title", "recent interaction takes priority over an older link");
+  await s.close();
+});
+
+test("R2", "Short desktop windows keep all navigation links reachable", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1200, h: 320, reduced: true });
+  await s.page.locator("#index").evaluate(el => el.scrollIntoView({ behavior: "instant", block: "center" }));
+  const visible = await s.page.$$eval("#index a", links => links.filter(link => {
+    const r = link.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+  }).length);
+  eq(visible, IDS.length, "all seven links fit");
+  await s.close();
+});
+
+test("R3", "Missing startup data shows a localized retry even without translations", ["en", "sl"], async lang => {
+  const page = await browser.newPage();
+  const url = lang === "en" ? "**/specimens.json" : "**/sl.json";
+  await page.route(url, route => route.fulfill({ status: 503, body: "" }));
+  await page.goto(`${BASE}/#${lang}/grid`);
+  const retry = page.locator("#hero button");
+  await retry.waitFor({ timeout: 5000 });
+  eq(await retry.textContent(), lang === "sl" ? "Poskusi znova" : "Try again", "localized retry");
+  check(await page.locator("#hero [role=alert]").isVisible(), "load error is visible");
+  await page.unroute(url);
+  await retry.click();
+  await page.waitForSelector("#grid .specimen");
+  eq(await page.locator("html").getAttribute("lang"), lang, "retry preserves language");
+  await page.close();
+});
+
+test("R4", "A failed language request can be retried without losing answers", ["-"], async () => {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.route("**/sl.json", route => route.fulfill({ status: 503, body: "" }));
+  await page.goto(`${BASE}/#en/text`);
+  await page.locator("#text-answer").fill("coffee");
+  await setLang(page, "sl");
+  await page.waitForSelector("#language-error:not(:empty)", { timeout: 5000 });
+  eq(await page.locator("html").getAttribute("lang"), "en", "keep current language");
+  await page.unroute("**/sl.json");
+  await setLang(page, "sl");
+  await page.waitForSelector("html[lang=sl]");
+  eq(await page.locator("#text-answer").inputValue(), "coffee", "answer retained after retry");
+  eq(await page.locator("#language-error").textContent(), "", "error cleared");
+  eq(errors, [], "no unhandled rejection");
+  await page.close();
+});
+
 // ---------- run ----------
 for (const entry of tests) {
   if (FILTER && !FILTER.split(",").includes(entry.id)) continue;
