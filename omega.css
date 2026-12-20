@@ -208,8 +208,8 @@ html[data-theme="omega"] input[type="checkbox"]:checked{
 }
 html[data-theme="omega"] input[type="radio"]::before,
 html[data-theme="omega"] input[type="checkbox"]::before{border:0;margin:0;background:linear-gradient(135deg,#38E1FF,#9B86FF);box-shadow:0 0 10px rgb(56 225 255 / 80%)}
-html[data-theme="omega"] input[type="radio"]::before{width:10px;height:10px;border-radius:50%;transform:scale(0)}
-html[data-theme="omega"] input[type="checkbox"]::before{width:14px;height:14px;border-radius:0;box-shadow:none;transform:scale(0);clip-path:polygon(13% 52%,0 66%,38% 100%,100% 24%,86% 9%,38% 72%)}
+html[data-theme="omega"] input[type="radio"]::before{border-radius:50%;transform:scale(0)}
+html[data-theme="omega"] input[type="checkbox"]::before{width:16px;height:16px;border-radius:0;box-shadow:none;transform:scale(0);clip-path:polygon(13% 52%,0 66%,38% 100%,100% 24%,86% 9%,38% 72%)}
 html[data-theme="omega"] input[type="radio"]:checked::before,
 html[data-theme="omega"] input[type="checkbox"]:checked::before{transform:scale(1)}
 html[data-theme="omega"] .option-row{position:relative;overflow:hidden;overflow:clip;border-radius:12px}
