@@ -81,6 +81,7 @@ legend,.question-title{display:block;width:100%;padding:0;margin:0 0 18px;font-s
 .intro-copy{font-size:24.2px;line-height:1.5}
 .intro-line{border:0;border-top:1px solid var(--paper-border);margin:32px 0 0}
 .note{color:var(--paper-muted);margin:-8px 0 16px}
+.specimen{--answer-size:24px}
 .options{display:flex;flex-direction:column;gap:6px}
 .options.horizontal{flex-direction:row;flex-wrap:wrap;gap:6px 12px}
 .options.horizontal .option-row{flex:1 1 auto}
@@ -89,11 +90,11 @@ legend,.question-title{display:block;width:100%;padding:0;margin:0 0 18px;font-s
 .option-label{display:flex;align-items:center;gap:12px;min-height:44px;min-width:0;padding:8px 10px;line-height:1.4;cursor:pointer;flex:1}
 .option-label span{overflow-wrap:anywhere}
 .option-label:has(input:disabled){color:var(--paper-muted);cursor:not-allowed}
-input[type="radio"],input[type="checkbox"]{appearance:none;flex:none;width:22px;height:22px;margin:0;border:2px solid var(--paper-muted);background:var(--paper);display:grid;place-content:center;cursor:pointer}
+input[type="radio"],input[type="checkbox"]{appearance:none;flex:none;width:var(--answer-size);height:var(--answer-size);margin:0;border:2px solid var(--paper-muted);background:var(--paper);display:grid;place-content:center;cursor:pointer}
 input[type="radio"]{border-radius:50%}
 input[type="checkbox"]{border-radius:6px}
-input[type="radio"]::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--paper);transform:scale(0);transition:transform 180ms var(--ease)}
-input[type="checkbox"]::before{content:"";width:10px;height:6px;border-left:2px solid var(--paper);border-bottom:2px solid var(--paper);transform:rotate(-45deg) scale(0);margin-top:-3px;transition:transform 180ms var(--ease)}
+input[type="radio"]::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--paper);transform:scale(0);transition:transform 180ms var(--ease)}
+input[type="checkbox"]::before{content:"";width:11px;height:7px;border-left:2px solid var(--paper);border-bottom:2px solid var(--paper);transform:rotate(-45deg) scale(0);margin-top:-3px;transition:transform 180ms var(--ease)}
 input[type="radio"]:checked,input[type="checkbox"]:checked{background:var(--blue-text);border-color:var(--blue-text)}
 input[type="radio"]:checked::before{transform:scale(1)}
 input[type="checkbox"]:checked::before{transform:rotate(-45deg) scale(1)}
@@ -103,7 +104,7 @@ input:disabled{cursor:not-allowed;opacity:.55}
 input[type="text"]:disabled{background:rgb(0 0 0 / 6%)}
 .other-input{width:120px;flex:1 1 80px;margin-right:8px}
 @media(max-width:480px){
-  .option-row:has(.other-input){display:grid;grid-template-columns:calc(10px + 22px + 12px) minmax(0,1fr);column-gap:0;row-gap:0;align-items:center}
+  .option-row:has(.other-input){display:grid;grid-template-columns:calc(10px + var(--answer-size) + 12px) minmax(0,1fr);column-gap:0;row-gap:0;align-items:center}
   .options.horizontal .option-row:has(.other-input){flex:1 0 100%}
   .option-row:has(.other-input) .option-label{grid-column:1 / -1;flex:none}
   .option-row:has(.other-input) .option-label span{overflow-wrap:normal}
