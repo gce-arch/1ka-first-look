@@ -5,16 +5,15 @@
   const REDUCE = "(prefers-reduced-motion: reduce)";
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
   const isTyping = el => Boolean(el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(radio|checkbox|button|submit|reset)$/i.test(el.type))));
-  const REST_GX = 50, REST_GY = -16, MAX_TILT = 1.75;
+  const MAX_TILT = 1.75;
   const stats = window.omega = { frames: 0, draws: 0, pauses: 0, running: false, active: false };
-  const PANES = "header,#index,.specimen";
   const LAYERS = [[0.26, 0.35, 140, 0.6], [0.3, 0.5, 70, 1], [0.36, 0.7, 30, 1.5]]; // [alpha, depth, count, radius]
   const reduce = matchMedia(REDUCE);
   const grainCache = new Map();
   let watch, bg, canvas, ctx, stars, raf = 0, width = 0, height = 0, scale = 1, lastDraw = 0, lastFrame = 0;
-  let px = 0, py = 0, tx = 0, ty = 0, scroll = 0, resizeTimer = 0, paneFrame = 0, pane = null, paneRect = null, hit = null, grainRatio = 0, grainRaf = 0;
+  let px = 0, py = 0, tx = 0, ty = 0, scroll = 0, resizeTimer = 0, tiltFrame = 0, cardRect = null, hit = null, grainRatio = 0, grainRaf = 0;
   let tiltCard = null, tiltActive = false, typing = false;
-  let tRx = 0, tRy = 0, tGx = REST_GX, tGy = REST_GY, targetRx = 0, targetRy = 0, targetGx = REST_GX, targetGy = REST_GY;
+  let tRx = 0, tRy = 0, targetRx = 0, targetRy = 0;
 
   const make = (tag, cls, parent) => {
     const el = document.createElement(tag);
@@ -30,30 +29,29 @@
   const canTilt = type => finePointer.matches && type !== "touch" && !reduce.matches && !watch?.matches && !typing && !isTyping(document.activeElement);
 
   function clearTilt(card = tiltCard) {
-    if (card) { card.removeAttribute("data-tilt"); rm(card, "--rx", "--ry", "--gx", "--gy"); }
+    if (card) { card.removeAttribute("data-tilt"); rm(card, "--rx", "--ry"); }
     if (card === tiltCard) {
       tiltCard = null; tiltActive = false;
-      tRx = tRy = targetRx = targetRy = 0; tGx = targetGx = REST_GX; tGy = targetGy = REST_GY;
+      tRx = tRy = targetRx = targetRy = 0;
     }
   }
 
   function releaseTilt() {
     if (!tiltCard) return;
-    tiltActive = false; targetRx = targetRy = 0; targetGx = REST_GX; targetGy = REST_GY;
+    tiltActive = false; targetRx = targetRy = 0;
   }
 
   function stepTilt(dt) {
     if (!tiltCard) return;
     if (!tiltCard.isConnected || !canTilt()) { clearTilt(); return; }
-    const drx = targetRx - tRx, dry = targetRy - tRy, dgx = targetGx - tGx, dgy = targetGy - tGy;
-    if (!tiltActive && abs(tRx) < 0.02 && abs(tRy) < 0.02 && abs(tGx - REST_GX) < 0.1 && abs(tGy - REST_GY) < 0.1) {
+    const drx = targetRx - tRx, dry = targetRy - tRy;
+    if (!tiltActive && abs(tRx) < 0.02 && abs(tRy) < 0.02) {
       clearTilt(); return;
     }
-    if (tiltActive && abs(drx) < 0.005 && abs(dry) < 0.005 && abs(dgx) < 0.02 && abs(dgy) < 0.02) return;
+    if (tiltActive && abs(drx) < 0.005 && abs(dry) < 0.005) return;
     const ease = 1 - Math.exp(-(tiltActive ? 9 : 6) * dt);
-    tRx += drx * ease; tRy += dry * ease; tGx += dgx * ease; tGy += dgy * ease;
+    tRx += drx * ease; tRy += dry * ease;
     set(tiltCard, "--rx", `${tRx.toFixed(3)}deg`); set(tiltCard, "--ry", `${tRy.toFixed(3)}deg`);
-    set(tiltCard, "--gx", `${tGx.toFixed(2)}%`); set(tiltCard, "--gy", `${tGy.toFixed(2)}%`);
   }
 
   function build() {
@@ -130,7 +128,7 @@
     canvas.height = Math.round(height * scale);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     for (const b of stars) for (const s of b.list) { s.sx = s.x * width; s.sy = s.y * height; }
-    paneRect = null;
+    cardRect = null;
     if (grainCache.has(Math.min(devicePixelRatio || 1, 3))) grain();
     else if (!grainRaf) grainRaf = rAF(grain);
     lastDraw = 0;
@@ -202,40 +200,28 @@
     if (document.hidden) { if (raf) stats.pauses++; halt(); } else sync();
   }
 
-  function onScroll() { scroll = scrollY; paneRect = null; if (tiltCard) releaseTilt(); }
+  function onScroll() { scroll = scrollY; cardRect = null; if (tiltCard) releaseTilt(); }
   function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 150); }
   function onFocusIn(event) { typing = isTyping(event.target); if (typing) clearTilt(); }
   function onFocusOut(event) { typing = isTyping(event.relatedTarget); }
 
-  function placeSheen() {
-    paneFrame = 0;
-    if (pane && !pane.isConnected) {
-      if (pane === tiltCard) clearTilt();
-      pane = paneRect = null;
+  function updateTilt() {
+    tiltFrame = 0;
+    const card = hit.card;
+    if (!card?.isConnected) { releaseTilt(); return; }
+    if (!canTilt(hit.pointerType)) { clearTilt(); return; }
+    if (card !== tiltCard) {
+      clearTilt();
+      tiltCard = card;
+      cardRect = null;
+      card.setAttribute("data-tilt", "");
     }
-    const target = hit?.pane || null;
-    if (pane && pane !== target) {
-      rm(pane, "--mx", "--my");
-      if (pane === tiltCard) releaseTilt();
-      paneRect = null;
-    }
-    pane = target;
-    if (reduce.matches || watch?.matches) { if (tiltCard) clearTilt(); return; }
-    if (!pane) { if (tiltCard) releaseTilt(); return; }
-    if (!paneRect) paneRect = pane.getBoundingClientRect();
-    const x = hit.x - paneRect.left, y = hit.y - paneRect.top;
-    set(pane, "--mx", `${x}px`); set(pane, "--my", `${y}px`);
-    if (pane.classList.contains("specimen")) {
-      if (canTilt(hit.pointerType)) {
-        if (tiltCard && tiltCard !== pane) clearTilt();
-        if (!tiltCard) { tiltCard = pane; tiltCard.setAttribute("data-tilt", ""); }
-        tiltActive = true;
-        const nx = clamp((x / Math.max(1, paneRect.width) - 0.5) * 2, -1, 1);
-        const ny = clamp((y / Math.max(1, paneRect.height) - 0.5) * 2, -1, 1);
-        targetRx = -ny * MAX_TILT; targetRy = nx * MAX_TILT;
-        targetGx = REST_GX + nx * 24; targetGy = REST_GY + ny * 10;
-      } else if (tiltCard) clearTilt();
-    } else if (tiltCard) releaseTilt();
+    tiltActive = true;
+    if (!cardRect) cardRect = card.getBoundingClientRect();
+    const x = hit.x - cardRect.left, y = hit.y - cardRect.top;
+    const nx = clamp((x / Math.max(1, cardRect.width) - 0.5) * 2, -1, 1);
+    const ny = clamp((y / Math.max(1, cardRect.height) - 0.5) * 2, -1, 1);
+    targetRx = -ny * MAX_TILT; targetRy = nx * MAX_TILT;
   }
 
   function onPointer(event) {
@@ -244,14 +230,13 @@
       tx = (event.clientX / width - 0.5) * 2;
       ty = (event.clientY / height - 0.5) * 2;
     }
-    hit = { pane: event.target.closest?.(PANES), x: event.clientX, y: event.clientY, pointerType: event.pointerType };
-    if (!paneFrame) paneFrame = rAF(placeSheen);
+    hit = { card: event.target.closest?.(".specimen"), x: event.clientX, y: event.clientY, pointerType: event.pointerType };
+    if (!tiltFrame) tiltFrame = rAF(updateTilt);
   }
 
   function onPointerLeave() {
-    if (paneFrame) { cAF(paneFrame); paneFrame = 0; }
-    rm(pane, "--mx", "--my");
-    pane = paneRect = hit = null;
+    if (tiltFrame) { cAF(tiltFrame); tiltFrame = 0; }
+    cardRect = hit = null;
     tx = ty = 0;
     releaseTilt();
   }
@@ -282,16 +267,15 @@
     if (!stats.active) return;
     stats.active = false;
     halt(); clearTilt(); typing = false;
-    cAF(paneFrame);
+    cAF(tiltFrame);
     cAF(grainRaf);
-    paneFrame = grainRaf = lastDraw = grainRatio = 0;
+    tiltFrame = grainRaf = lastDraw = grainRatio = 0;
     clearTimeout(resizeTimer);
     for (const [el, t, fn] of EVENTS) el.removeEventListener(t, fn);
     document.removeEventListener("pointermove", onPointer);
     root.removeEventListener("pointerleave", onPointerLeave);
     watch.removeEventListener("change", sync);
-    rm(pane, "--mx", "--my");
-    pane = paneRect = hit = null;
+    cardRect = hit = null;
     rm(root, "--o-grain");
     bg.remove(); bg = canvas = ctx = stars = null;
   }
