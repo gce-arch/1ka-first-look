@@ -1443,7 +1443,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
       infoDarkTarget: Number(root.getPropertyValue("--info-darken"))
     };
   });
-  eq([knobs.dim, knobs.darken, knobs.infoDim, knobs.infoDarken], [".88", ".95", ".87", ".94"], `${theme} knobs`);
+  eq([knobs.dim, knobs.darken, knobs.infoDim, knobs.infoDarken], [".94", ".99", ".94", ".99"], `${theme} knobs`);
 
   const readBatch = async selectors => s.page.evaluate(list => list.map(sel => {
     const element = document.querySelector(sel);
@@ -1467,10 +1467,10 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   // Top-of-page chrome, #intro info panel, and #intro specimen
   const chromeTop = await readBatch([
     "header", ".brand", ".language-toggle button", ".theme-toggle", ".header-link",
-    "#hero h1", ".scroll-cue", "#index", "#index a", "#intro .card-title"
+    "#hero h1", ".scroll-cue", "#index", "#index a"
   ]);
   const infoTop = await readBatch(["#intro .info", "#intro .hook", "#intro .section-label", "#intro .info .pill-group", "#intro .manual a"]);
-  const questionTop = await readBatch(["#intro .specimen", "#intro .intro-copy"]);
+  const questionTop = await readBatch(["#intro .specimen", "#intro .card-title", "#intro .intro-copy"]);
 
   // Verify on-screen pixel difference on header and #intro .info before scrolling away
   await s.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -1506,9 +1506,9 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   check(pixelDiff.header >= 10 && pixelDiff.info >= 15, `${theme} visible pixel diff ${JSON.stringify(pixelDiff)}`);
 
   await reveal("single");
-  const chromeSingle = await readBatch(["#single .card-title", "#single .card-top .pill-group"]);
+  const chromeSingle = await readBatch(["#single .card-top .pill-group"]);
   const infoSingle = await readBatch(["#single .info", "#single .hook", "#single .section-label", "#single .settings"]);
-  const questionSingle = await readBatch(["#single legend", "#single .option-label", '#single input[type="radio"]']);
+  const questionSingle = await readBatch(["#single .card-title", "#single legend", "#single .option-label", '#single input[type="radio"]']);
   await reveal("grid");
   const questionGrid = await readBatch(["#grid .grid-table"]);
   await reveal("text");
@@ -1546,7 +1546,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   });
   check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
   check(hierarchy.stemSizes.every(size => Math.abs(size - 24.2) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
-  check(hierarchy.hookSize >= 30 && hierarchy.hookSize <= 35, `${theme} hook size ${hierarchy.hookSize}`);
+  check(Math.abs(hierarchy.hookSize - 29.15) <= 0.1, `${theme} hook size ${hierarchy.hookSize}`);
   check(hierarchy.sat >= 0.55 && hierarchy.sat <= 0.82, `${theme} soft cyan section-label saturation ${hierarchy.sat}`);
   check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
   if (theme === "omega") {
@@ -1698,7 +1698,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
 });
 
 // ---------- Mark V ----------
-test("V1", "Typography +10%, serif card titles without badge, grid font matches answer labels, clean fit at 1440/1280/390/320", THEMES, async theme => {
+test("V1", "Prominent serif card titles and compact side panels, grid font matches answer labels, clean fit at 1440/1280/390/320", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), w: 1440, h: 900, reduced: true });
   await expandInfo(s.page);
   for (const lang of ["en", "sl"]) {
@@ -1722,7 +1722,10 @@ test("V1", "Typography +10%, serif card titles without badge, grid font matches 
           return {
             id: room.id,
             tag: title.tagName,
-            sameFont: ts.fontFamily === hs.fontFamily && ts.fontSize === hs.fontSize && ts.fontWeight === hs.fontWeight && ts.lineHeight === hs.lineHeight,
+            hierarchy: ts.fontFamily === hs.fontFamily && ts.fontWeight === "500" && hs.fontWeight === "300"
+              && Math.abs(parseFloat(hs.fontSize) / parseFloat(ts.fontSize) - 0.9) < 0.001
+              && ts.opacity === "1" && ts.filter === "none",
+            infoSize: parseFloat(getComputedStyle(room.querySelector(".info > .section-label + p")).fontSize),
             noBadge: ts.backgroundColor === "rgba(0, 0, 0, 0)" && ts.backgroundImage === "none" && ts.boxShadow === "none" && ts.borderTopWidth === "0px" && ts.paddingTop === "0px" && ts.paddingLeft === "0px",
             stemBold: stem ? Number(getComputedStyle(stem).fontWeight) >= 600 : true
           };
@@ -1735,7 +1738,7 @@ test("V1", "Typography +10%, serif card titles without badge, grid font matches 
       const where = `${theme} ${lang} ${w}`;
       check(Math.abs(r.rootPx - 17.6) <= 0.1, `${where} root ${r.rootPx}`);
       check(Math.abs(r.footerPx - 18.15) <= 0.1 && Math.abs(r.footerManualPx - 16.94) <= 0.1, `${where} footer ${r.footerPx}/${r.footerManualPx}`);
-      check(r.cards.every(c => c.tag === "H2" && c.sameFont && c.noBadge && c.stemBold), `${where} cards ${JSON.stringify(r.cards)}`);
+      check(r.cards.every(c => c.tag === "H2" && c.hierarchy && Math.abs(c.infoSize - (w >= 1100 ? 16.72 : 17.6)) < 0.1 && c.noBadge && c.stemBold), `${where} cards ${JSON.stringify(r.cards)}`);
       eq(r.pillOverflow, [], `${where} pill overflow`);
       check(r.scroll, `${where} horizontal scroll`);
       check(Math.abs(r.answerPx - 17.6) <= 0.1 && Math.abs(r.multiAnswerPx - 17.6) <= 0.1, `${where} answer size ${r.answerPx}/${r.multiAnswerPx}`);
@@ -2183,8 +2186,8 @@ test("VI6", "Hovering a footer link does not double-dim links in other paragraph
     };
   });
   check(dims.hovered.op >= 0.99 && Math.abs(dims.hovered.br - 1) <= 0.01, `${theme} hovered link ${JSON.stringify(dims.hovered)}`);
-  check(Math.abs(dims.sameP.op - 0.88) <= 0.02 && Math.abs(dims.sameP.br - 0.95) <= 0.02, `${theme} same-p sibling ${JSON.stringify(dims.sameP)}`);
-  check(Math.abs(dims.otherP.op - 0.88) <= 0.02 && Math.abs(dims.otherP.br - 0.95) <= 0.02, `${theme} other-p link ${JSON.stringify(dims.otherP)}`);
+  check(Math.abs(dims.sameP.op - 0.94) <= 0.02 && Math.abs(dims.sameP.br - 0.99) <= 0.02, `${theme} same-p sibling ${JSON.stringify(dims.sameP)}`);
+  check(Math.abs(dims.otherP.op - 0.94) <= 0.02 && Math.abs(dims.otherP.br - 0.99) <= 0.02, `${theme} other-p link ${JSON.stringify(dims.otherP)}`);
   await s.close();
 });
 
@@ -2728,6 +2731,57 @@ test("XB2", "Compact header and partially collapsed information on phones", THEM
   check(await page.locator("#if .manual a").isVisible(), "manual accessible");
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "expanded content fits");
   await s.close();
+});
+
+// ---------- Mark XI ----------
+test("XI1", "All seven titles have at least 4.5:1 contrast on their rendered cards", THEMES, async theme => {
+  for (const [w, lang] of [[1280, "en"], [320, "sl"]]) {
+    const { page, close } = await open({ hash: hashFor(lang, theme), w, h: 800, reduced: true });
+    await page.evaluate(() => document.fonts.ready);
+    let minimum = Infinity;
+    for (const id of IDS) {
+      const title = page.locator(`#${id} .card-title`);
+      await title.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await page.waitForSelector(`#${id}[data-current]`, { timeout: 2500 });
+      eq(await page.locator("#index [aria-current]").getAttribute("data-room"), id, "navigation matches centered title");
+      const { color, rects } = await title.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return { color: getComputedStyle(el).color, rects: [...range.getClientRects()].map(r => ({ x: r.x, y: r.y, w: r.width, h: r.height })) };
+      });
+      const hide = await page.addStyleTag({ content: ".card-title{visibility:hidden!important}" });
+      const samples = (await samplePixels(page, rects)).flat();
+      await hide.evaluate(el => el.remove());
+      const worst = Math.min(...samples.map(bg => ratio(parseColor(color).rgb, bg)));
+      check(samples.length && worst >= 4.5, `${w}px ${id} title contrast ${worst.toFixed(2)}`);
+      minimum = Math.min(minimum, worst);
+    }
+    console.log(`      XI1 ${theme} ${w}px minimum title contrast ${minimum.toFixed(2)}:1`);
+    await close();
+  }
+});
+
+test("XI2", "Expanded side panels reflow at high zoom with increased text spacing", THEMES, async theme => {
+  const { page, close } = await open({ hash: hashFor("en", theme), w: 640, h: 400, reduced: true });
+  await expandInfo(page);
+  await page.addStyleTag({ content: "*{letter-spacing:.12em!important;word-spacing:.16em!important;line-height:1.5!important}p{margin-bottom:2em!important}" });
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(page, lang);
+    for (const width of [640, 320]) {
+      await page.setViewportSize({ width, height: width * 0.625 });
+      await page.evaluate(() => document.fonts.ready);
+      const issues = await page.evaluate(() => {
+        const errors = [];
+        if (document.documentElement.scrollWidth > innerWidth) errors.push("page overflow");
+        for (const el of document.querySelectorAll(".card-title,.info,.info-toggle,.settings li,.hook,.info p")) {
+          if (el.scrollWidth > el.clientWidth + 1) errors.push(el.textContent.slice(0, 40));
+        }
+        return errors;
+      });
+      eq(issues, [], `${lang} ${width}px text overflow`);
+    }
+  }
+  await close();
 });
 
 // ---------- run ----------

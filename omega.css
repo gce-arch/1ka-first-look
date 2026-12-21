@@ -10,7 +10,7 @@
 @keyframes o-sweep{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
 
 html[data-theme="omega"]{
-  --o-void:#04060F;--o-deep:#0A1030;--o-violet:#5B3DF5;--o-cyan:#38E1FF;--o-magenta:#FF4FD8;--o-amber:#FFC86B;--o-ink:#F4F7FF;--o-ink-2:#BFC9F2;
+  --o-void:#04060F;--o-deep:#0A1030;--o-violet:#5B3DF5;--o-cyan:#38E1FF;--o-magenta:#FF4FD8;--o-amber:#FFC86B;--o-ink:#F4F7FF;--o-ink-2:#D1DAFA;
   --o-rim:#B4BFEB;--o-display:"Space Grotesk",system-ui,sans-serif;
   --stage:var(--o-void);--stage-2:rgb(10 16 48 / 96%);--ink-hi:var(--o-ink);--ink:#E6ECFF;--glow:#1E88E5;--glow-soft:var(--o-cyan);
   --paper:#fff;--paper-ink:var(--o-ink);--paper-muted:var(--o-ink-2);--zebra:rgb(120 160 255 / 11%);--blue-text:var(--o-cyan);
@@ -86,7 +86,7 @@ html[data-theme="omega"] .specimen::after{
 html[data-theme="omega"] .info{
   position:relative;border-radius:24px;border:1px solid rgb(255 255 255 / 14%);
   background:rgb(255 255 255 / 3.5%);background-clip:padding-box;box-shadow:none;
-  padding:clamp(22px,2.5vw,32px);opacity:1;filter:none;
+  padding:clamp(22px,2.2vw,28px);opacity:1;filter:none;
 }
 html[data-theme="omega"] :where(header,#index){-webkit-backdrop-filter:blur(24px) saturate(180%) brightness(1.08);backdrop-filter:blur(24px) saturate(180%) brightness(1.08)}
 html[data-theme="omega"] .room[data-current] .specimen{-webkit-backdrop-filter:blur(24px) saturate(180%) brightness(1.12);backdrop-filter:blur(24px) saturate(180%) brightness(1.12)}
