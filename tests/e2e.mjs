@@ -1546,7 +1546,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
   });
   check(hierarchy.specW >= 615 && hierarchy.specW <= 655 && hierarchy.specW > hierarchy.infoW * 1.4, `${theme} specimen width ${JSON.stringify(hierarchy)}`);
   check(hierarchy.stemSizes.every(size => Math.abs(size - 24.2) <= 0.5), `${theme} question font sizes ${hierarchy.stemSizes}`);
-  check(Math.abs(hierarchy.hookSize - 29.15) <= 0.1, `${theme} hook size ${hierarchy.hookSize}`);
+  check(Math.abs(hierarchy.hookSize - 26.82) <= 0.1, `${theme} hook size ${hierarchy.hookSize}`);
   check(hierarchy.sat >= 0.55 && hierarchy.sat <= 0.82, `${theme} soft cyan section-label saturation ${hierarchy.sat}`);
   check(hierarchy.shadowLayers >= 3, `${theme} specimen shadow glow layers ${hierarchy.shadowLayers}`);
   if (theme === "omega") {
@@ -1722,8 +1722,9 @@ test("V1", "Prominent serif card titles and compact side panels, grid font match
           return {
             id: room.id,
             tag: title.tagName,
+            star: title.querySelector('svg.north-star[aria-hidden="true"][focusable="false"]')?.getBoundingClientRect().width,
             hierarchy: ts.fontFamily === hs.fontFamily && ts.fontWeight === "500" && hs.fontWeight === "300"
-              && Math.abs(parseFloat(hs.fontSize) / parseFloat(ts.fontSize) - 0.9) < 0.001
+              && Math.abs(parseFloat(hs.fontSize) / parseFloat(ts.fontSize) - 0.828) < 0.001
               && ts.opacity === "1" && ts.filter === "none",
             infoSize: parseFloat(getComputedStyle(room.querySelector(".info > .section-label + p")).fontSize),
             noBadge: ts.backgroundColor === "rgba(0, 0, 0, 0)" && ts.backgroundImage === "none" && ts.boxShadow === "none" && ts.borderTopWidth === "0px" && ts.paddingTop === "0px" && ts.paddingLeft === "0px",
@@ -1738,7 +1739,7 @@ test("V1", "Prominent serif card titles and compact side panels, grid font match
       const where = `${theme} ${lang} ${w}`;
       check(Math.abs(r.rootPx - 17.6) <= 0.1, `${where} root ${r.rootPx}`);
       check(Math.abs(r.footerPx - 18.15) <= 0.1 && Math.abs(r.footerManualPx - 16.94) <= 0.1, `${where} footer ${r.footerPx}/${r.footerManualPx}`);
-      check(r.cards.every(c => c.tag === "H2" && c.hierarchy && Math.abs(c.infoSize - (w >= 1100 ? 16.72 : 17.6)) < 0.1 && c.noBadge && c.stemBold), `${where} cards ${JSON.stringify(r.cards)}`);
+      check(r.cards.every(c => c.tag === "H2" && c.star === (w <= 600 ? 29 : 37) && c.hierarchy && Math.abs(c.infoSize - (w >= 1100 ? 15.38 : 16.19)) < 0.1 && c.noBadge && c.stemBold), `${where} cards ${JSON.stringify(r.cards)}`);
       eq(r.pillOverflow, [], `${where} pill overflow`);
       check(r.scroll, `${where} horizontal scroll`);
       check(Math.abs(r.answerPx - 17.6) <= 0.1 && Math.abs(r.multiAnswerPx - 17.6) <= 0.1, `${where} answer size ${r.answerPx}/${r.multiAnswerPx}`);

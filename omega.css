@@ -122,6 +122,7 @@ html[data-theme="omega"] .skip-link{font-family:var(--o-display)}
 html[data-theme="omega"] .brand{font-weight:600;letter-spacing:-.01em}
 html[data-theme="omega"] h1{text-shadow:0 0 28px rgb(56 225 255 / 35%),0 0 60px rgb(91 61 245 / 35%)}
 html[data-theme="omega"] .card-title{color:#8CEEFF}
+html[data-theme="omega"] .north-star{--star-base:#a5faff;--star-facet:#bb90ff;--star-core:#fff;filter:drop-shadow(0 0 6px #35cbff44)}
 html[data-theme="omega"] .section-label{color:#6AD4E8}
 html[data-theme="omega"] .number-status{color:var(--o-amber)}
 html[data-theme="omega"] .manual a{color:var(--o-ink-2)}

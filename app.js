@@ -1054,10 +1054,21 @@ const layoutObserver = new ResizeObserver(entries => {
   for (const { target } of entries) if (target.isConnected) checkLayout(target);
 });
 
+function northStar() {
+  return svg([
+    ["path", { d: "M20 2Q21 23 38 24Q21 25 20 46Q19 25 2 24Q19 23 20 2Z", fill: "var(--star-base)" }],
+    ["path", { d: "M20 2Q21 23 38 24H20V46Q19 25 2 24H20Z", fill: "var(--star-facet)" }],
+    ["circle", { cx: 20, cy: 24, r: 13, stroke: "var(--star-base)", "stroke-opacity": ".6",
+      "stroke-width": ".8", "stroke-dasharray": "14.4 6", "stroke-dashoffset": "-3" }],
+    ["circle", { cx: 20, cy: 24, r: 2, fill: "var(--star-core)" }]
+  ], "0 0 40 48", { class: "north-star", fill: "none" });
+}
+
 function createCard(specimen) {
   const card = node("div", "specimen");
   const top = node("div", "card-top");
   const title = el("h2", "card-title", `spec.${specimen.id}.title`);
+  title.prepend(northStar());
   title.id = `${specimen.id}-title`;
   title.tabIndex = -1;
   top.append(title);
