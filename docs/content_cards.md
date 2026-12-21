@@ -2,6 +2,10 @@
 
 Card format: element title (`<h2>` in Fraunces serif without a badge), one-line hook, what it is (`<h3>`), when to use (`<h3>`), and key 1KA settings (`<h3>`) split into **Basic** / **Osnovno** and **Advanced** / **Napredno** (or **Condition types** / **Vrste pogojev** on IF). Every card is available in EN and SL.
 
+The opening link **Try a question** / **Preizkusite vprašanje** jumps to Single answer. Introduction remains first in the gallery. The opening note explains that answers are never saved or sent.
+
+Every panel initially shows the hook and **What it is**. **Uses and settings** / **Uporaba in nastavitve** reveals when to use the element, the settings and the manual link. Panels open independently and retain their state across language and theme changes.
+
 - **⚑** marks Slovenian wording written by the project team (not taken from 1KA).
 - **Default theme:** Omega (falls back to Midnight when `backdrop-filter` is unsupported).
 - **EN settings display:** English names only (no `"in 1KA:"` subtitle lines in EN mode).
@@ -35,12 +39,12 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 | Hook | One choice. Clean, decisive. | Ena izbira. Jasno in odločno. |
 | What it is | Respondents select 1 answer from predefined categories. An "Other" category makes it semi-open, and missing values such as "Don't know" or "Not applicable" can be added. | Respondent izbere 1 odgovor med vnaprej določenimi kategorijami. Kategorija "Drugo" naredi vprašanje polodprto; dodati je mogoče manjkajoče vrednosti, npr. "Ne vem". |
 | When to use | Mutually exclusive answers: one status, one preference. | Medsebojno izključujoči se odgovori. |
-| Basic settings | **Layout**: `Vertical` (`default` tag while vertical) / `Horizontal below question` · **Order answers**: `Fixed` · **Ordinal / Nominal**: `Ordinal` | **Postavitev**: `Navpično` (oznaka `privzeto`, ko je navpično) / `Vodoravno pod vprašanjem` · **Razvrsti odgovore**: `Fiksno` · **Ordinalna / Nominalna**: `Ordinalna` |
+| Basic settings | **Layout**: `Vertical` (`default` tag while vertical) / `Horizontal below question` · **Order answers**: `Fixed` · **Ordinal / Nominal**: `Nominal` | **Postavitev**: `Navpično` (oznaka `privzeto`, ko je navpično) / `Vodoravno pod vprašanjem` · **Razvrsti odgovore**: `Fiksno` · **Ordinalna / Nominalna**: `Nominalna` |
 | Advanced settings | **Multiple columns**: `No` · **Preset answer**: `No` · **Show results**: `Off` | **Več stolpcev**: `Ne` · **Predizbran odgovor**: `Ne` · **Prikaz rezultatov**: `Izklopljeno` |
 
-- Example (EN): `"What do you usually drink first thing in the morning?"` 1 `Coffee` · 2 `Tea` · 3 `Water` · 4 `Something else` · 5 `None of the above`
-- Example (SL): `"Kaj običajno popijete takoj zjutraj?"` 1 `Kavo` · 2 `Čaj` · 3 `Vodo` · 4 `Kaj drugega` · 5 `Nič od navedenega`
-- `"None of the above"` / `"Nič od navedenega"` is the last option, after `"Something else"` / `"Kaj drugega"`.
+- Example (EN): `"What do you usually drink first thing in the morning?"` 1 `Coffee` · 2 `Tea` · 3 `Water` · 4 `Something else` · 5 `I don’t drink anything`
+- Example (SL): `"Kaj običajno popijete takoj zjutraj?"` 1 `Kavo` · 2 `Čaj` · 3 `Vodo` · 4 `Kaj drugega` · 5 `Ničesar ne spijem`
+- `"I don’t drink anything"` / `"Ničesar ne spijem"` is the last option, after `"Something else"` / `"Kaj drugega"`.
 
 ---
 
@@ -123,10 +127,10 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 | What it is | Conditions (IFs) make sure only certain people answer certain questions. The condition is based on an answer to an earlier question; operators are =, ≠, >, ≥, <, ≤; questions between IF and ENDIF are shown only when it holds. | Pogoji (IF) zagotovijo, da na določena vprašanja odgovarjajo le določeni respondenti; vprašanja med IF in ENDIF se prikažejo le, ko je pogoj izpolnjen. |
 | When to use | Follow-up questions for a subgroup; skipping what doesn't apply. | Dodatna vprašanja za podskupino; preskok nerelevantnega. |
 | Settings heading | `Condition settings` | `Ključne nastavitve 1KA` |
-| Basic settings | **Condition**: `Q1 = [1] (Coffee)` · **Display conditional content**: `If condition is met` | **Pogoj**: `Q1 = [1] (Kavo)` ⚑ · **Prikaži vsebino pogoja**: `Glede na pogoj` |
+| Basic settings | **Condition**: `Q1 = [1] (Coffee)` initially · **Display conditional content**: `If condition is met` | **Pogoj**: sprva `Q1 = [1] (Kavo)` ⚑ · **Prikaži vsebino pogoja**: `Glede na pogoj` |
 | Condition types (`types` tab) | **Question**: `Answer to an earlier question, e.g. Q1 = [1]` · **Random groups**: `Groups by sequence number, e.g. for experiments` · **Calculation**: `Calculation based on answer values` · **Quota**: `Respondent limit: whole survey or one answer` · **Device**: `Computer, Phone, Tablet or Robot` · **Follow-up condition**: `IF→ on an answer option` | **Vprašanje**: `Odgovor na prejšnje vprašanje, npr. Q1 = [1]` · **Naključne skupine**: `Skupine po zaporedni številki (Število skupin), npr. za poskuse` · **Kalkulacija**: `Izračun na podlagi vrednosti odgovorov` · **Kvota**: `Omejitev števila respondentov za celotno anketo ali posamezen odgovor` · **Naprava**: `Računalnik, Telefon, Tablica, Robot` · **Nadaljevalni pogoj**: `IF→ pri odgovoru` |
 
-- Driver question: repeats the 5-option single-answer drink question (`Coffee · Tea · Water · Something else · None of the above` / SL `Kavo · Čaj · Vodo · Kaj drugega · Nič od navedenega`). **Option 1 (`Coffee` / `Kavo`) is preselected on load.**
+- Driver question: repeats the 5-option single-answer drink question (`Coffee · Tea · Water · Something else · I don’t drink anything` / SL `Kavo · Čaj · Vodo · Kaj drugega · Ničesar ne spijem`). **Option 1 (`Coffee` / `Kavo`) is preselected on load.**
 - Revealed follow-up for option 1 (`IF (1) Q1 = [1]`, **multiple answer**, note `"Several answers possible"` / `"Možnih je več odgovorov"`):
   - EN: `"What do you add to your coffee?"` — `Milk · Sugar · Other (please specify) · None of the above` (exclusive `"None of the above"`, same locking behavior as in the Multiple answer room)
   - SL: `"Kaj dodate kavi?"` — `Mleko · Sladkor · Drugo (dopišite) · Nič od navedenega`
@@ -136,11 +140,14 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 - Revealed follow-up for option 3 (`IF (3) Q1 = [3]`, single answer):
   - EN: `"What kind of water do you usually drink?"` — `Still · Sparkling · Other (please specify)`
   - SL: `"Kakšno vodo običajno pijete?"` — `Negazirano · Gazirano · Drugo (dopišite)`
-- Options 4 (`Something else` / `Kaj drugega`) and 5 (`None of the above` / `Nič od navedenega`) reveal no follow-up.
+- Options 4 (`Something else` / `Kaj drugega`) and 5 (`I don’t drink anything` / `Ničesar ne spijem`) reveal no follow-up.
+- The Basic condition follows the selected drink, showing `Q1 = [2] (Tea)` or `Q1 = [3] (Water)` for the other branches. Options 4 and 5 show `No follow-up` / `Brez dodatnega vprašanja` ⚑.
 
 ---
 
 ## Header links, tooltips, and manual links
+
+At widths up to 760 px, **Related links** / **Povezave** opens a list of the four destinations with their names visible. Escape closes it and returns focus to the button.
 
 | Button | Glyph (EN / SL) | Tooltip label (with `" (opens in a new tab)"` / `" (odpre se v novem zavihku)"`) | URL (EN / SL) |
 |---|---|---|---|

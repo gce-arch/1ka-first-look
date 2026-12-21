@@ -102,9 +102,8 @@ html[data-theme="omega"] #index:has(a:hover,a:focus-visible)::after{opacity:var(
 html[data-theme="omega"] .info:has(.pill-group:hover,.pill-group button:focus-visible,.manual a:hover,.manual a:focus-visible){opacity:1;filter:none}
 html[data-theme="omega"] .info>*{opacity:var(--info-dim);filter:brightness(var(--info-darken))}
 html[data-theme="omega"] .info:has(.pill-group:hover,.pill-group button:focus-visible,.manual a:hover,.manual a:focus-visible)>:not(:hover):not(:has(:focus-visible)){opacity:var(--info-dim);filter:brightness(var(--info-darken))}
-html[data-theme="omega"] .info>.pill-group:hover,
-html[data-theme="omega"] .info>.pill-group:has(button:focus-visible),
-html[data-theme="omega"] .info>.manual:has(a:hover,a:focus-visible){opacity:1;filter:none}
+html[data-theme="omega"] .info>.info-toggle:is(:hover,:focus-visible),
+html[data-theme="omega"] .info>.info-details:has(.pill-group:hover,button:focus-visible,.manual a:hover,.manual a:focus-visible){opacity:1;filter:none}
 html[data-theme="omega"] :where(header,.specimen)>*{position:relative;z-index:1}
 
 html[data-theme="omega"] header{z-index:30;width:min(1600px,calc(100% - 12px));margin:6px auto;padding:8px clamp(16px,3vw,32px);border-radius:20px}
