@@ -10,6 +10,7 @@
     "navigation": "Elements",
     "vertical": "Vertical",
     "horizontal": "Horizontal",
+    "horizontalHint": "A wider screen is needed to preview the horizontal layout.",
     "pc": "PC",
     "phone": "Phone",
     "oneLine": "1 line",
@@ -68,7 +69,7 @@
       "what": "Respondents select 1 answer from predefined categories. An \"Other\" category makes it semi-open, and missing values such as \"Don't know\" or \"Not applicable\" can be added.",
       "when": "Mutually exclusive answers: one status, one preference.",
       "stem": "What do you usually drink first thing in the morning?",
-      "options": ["Coffee", "Tea", "Water", "Something else", "None of the above"],
+      "options": ["Coffee", "Tea", "Water", "Something else", "I don’t drink anything"],
       "settings": {
         "layout": {
           "nameSl": "Postavitev",
@@ -76,7 +77,7 @@
           "value": { "vertical": "Vertical", "horizontal": "Horizontal below question" }
         },
         "random": { "nameSl": "Razvrsti odgovore", "nameEn": "Order answers", "value": "Fixed" },
-        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "Ordinal" },
+        "ordinal": { "nameSl": "Ordinalna / Nominalna", "nameEn": "Ordinal / Nominal", "value": "Nominal" },
         "columns": { "nameSl": "Več stolpcev", "nameEn": "Multiple columns", "value": "No" },
         "preselected": { "nameSl": "Predizbran odgovor", "nameEn": "Preset answer", "value": "No" },
         "results": { "nameSl": "Prikaz rezultatov", "nameEn": "Show results", "value": "Off" }
@@ -159,7 +160,7 @@
       "what": "Conditions (IFs) make sure only certain people answer certain questions. The condition is based on an answer to an earlier question; operators are =, ≠, >, ≥, <, ≤; questions between IF and ENDIF are shown only when it holds.",
       "when": "Follow-up questions for a subgroup; skipping what doesn't apply.",
       "stem": "What do you usually drink first thing in the morning?",
-      "options": ["Coffee", "Tea", "Water", "Something else", "None of the above"],
+      "options": ["Coffee", "Tea", "Water", "Something else", "I don’t drink anything"],
       "revealed": {
         "coffee": {
           "badge": "IF (1) Q1 = [1]",
@@ -180,7 +181,7 @@
       },
       "settingsTitle": "Condition settings",
       "settings": {
-        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "Q1 = [1] (Coffee)" },
+        "condition": { "nameSl": "Pogoj", "nameEn": "Condition", "value": "Q1 = [{code}] ({answer})", "noFollowUp": "No follow-up" },
         "showContent": { "nameSl": "Prikaži vsebino pogoja", "nameEn": "Display conditional content", "value": "If condition is met" },
         "followUp": { "nameSl": "Nadaljevalni pogoj", "nameEn": "Follow-up condition", "value": "IF→ on an answer option" },
         "question": { "nameSl": "Vprašanje", "nameEn": "Question", "value": "Answer to an earlier question, e.g. Q1 = [1]" },

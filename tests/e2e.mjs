@@ -677,7 +677,7 @@ test("O6", "Backdrop-filter forced off stays readable; Tab reaches every icon", 
   await s.close();
 });
 
-test("O7", "Midnight parity: specimen cards match the previous Midnight version except the element title and visual-hierarchy upgrades", ["midnight"], async () => {
+test("O7", "Midnight parity: specimen cards match the previous Midnight version except approved copy and visual changes", ["midnight"], async () => {
   if (!BASELINE) throw Object.assign(new Error("BASELINE_URL not set"), { notRun: true });
   const diffs = [];
   const signature = id => {
@@ -718,6 +718,13 @@ test("O7", "Midnight parity: specimen cards match the previous Midnight version 
     const sigs = [];
     for (const base of [BASELINE, BASE]) {
       const s = await open({ hash: `#${lang}/midnight`, w, h, base, reduced: true });
+      // Measure the old final drink option with the new wording so its mobile width stays comparable.
+      if (base === BASELINE) {
+        const lastDrink = s.page.locator("#single .option-label span").last();
+        const oldLabel = lang === "en" ? "None of the above" : "Nič od navedenega";
+        const newLabel = (lang === "en" ? en : sl).spec.single.options.at(-1);
+        if (await lastDrink.textContent() === oldLabel) await lastDrink.evaluate((label, text) => { label.textContent = text; }, newLabel);
+      }
       const row = {};
       for (const id of ["intro", "single", "multi", "grid", "text", "number"]) row[id] = await s.page.evaluate(signature, id);
       sigs.push(row);
@@ -785,7 +792,7 @@ test("N2", "Manual links: question types everywhere except the IF card, which us
   await s.close();
 });
 
-test("N3", "IF room: Coffee preselected (multi), one follow-up per drink, None of the above hides all", THEMES, async theme => {
+test("N3", "IF room: Coffee preselected (multi), one follow-up per listed drink, final two options hide all", THEMES, async theme => {
   for (const lang of ["en", "sl"]) {
     const data = (lang === "en" ? en : sl).spec.if;
     const s = await open({ hash: hashFor(lang, theme, "if") });
@@ -821,13 +828,13 @@ test("N3", "IF room: Coffee preselected (multi), one follow-up per drink, None o
       coffee: ["What do you add to your coffee?", "Several answers possible", ["Milk", "Sugar", "Other (please specify)", "None of the above"]],
       tea: ["What kind of tea do you usually drink?", ["Black tea", "Green tea", "Herbal tea", "Fruit tea", "Other (please specify)"]],
       water: ["What kind of water do you usually drink?", ["Still", "Sparkling", "Other (please specify)"]],
-      none: "None of the above"
+      none: "I don’t drink anything"
     },
     sl: {
       coffee: ["Kaj dodate kavi?", "Možnih je več odgovorov", ["Mleko", "Sladkor", "Drugo (dopišite)", "Nič od navedenega"]],
       tea: ["Kakšen čaj običajno pijete?", ["Črni čaj", "Zeleni čaj", "Zeliščni čaj", "Sadni čaj", "Drugo (dopišite)"]],
       water: ["Kakšno vodo običajno pijete?", ["Negazirano", "Gazirano", "Drugo (dopišite)"]],
-      none: "Nič od navedenega"
+      none: "Ničesar ne spijem"
     }
   };
   for (const lang of ["en", "sl"]) {
@@ -837,6 +844,24 @@ test("N3", "IF room: Coffee preselected (multi), one follow-up per drink, None o
     eq([data.revealed.water.stem, data.revealed.water.options], exact[lang].water, `${lang} water strings`);
     eq(data.options.at(-1), exact[lang].none, `${lang} last option`);
   }
+});
+
+test("XA1", "Basic condition follows the drink, including branches without follow-ups", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme, "if"), reduced: true });
+  const condition = s.page.locator("#if .settings .setting-value").first();
+  const drink = s.page.locator('#if input[name="if-driver"]');
+  for (const lang of ["en", "sl"]) {
+    if (lang === "sl") await setLang(s.page, lang);
+    const names = lang === "en" ? ["Coffee", "Tea", "Water"] : ["Kavo", "Čaj", "Vodo"];
+    const none = lang === "en" ? "No follow-up" : "Brez dodatnega vprašanja";
+    for (const i of [1, 2, 3, 4, 0]) {
+      await drink.nth(i).check();
+      const expected = names[i] ? `Q1 = [${i + 1}] (${names[i]})` : none;
+      eq(await condition.textContent(), expected, `${lang} condition for answer ${i + 1}`);
+      eq(await s.page.locator("#if .reveal-content").count(), names[i] ? 1 : 0, `${lang} follow-up for answer ${i + 1}`);
+    }
+  }
+  await s.close();
 });
 
 test("N4", "WebSM icon", THEMES, async theme => {
@@ -1138,7 +1163,7 @@ test("N12", "IF card: Basic / Condition types, five condition types, note remove
 test("N13", "Official 1KA English names and values in EN mode", THEMES, async theme => {
   const expected = {
     intro: [[["Line after label", "Default (line shown)"], ["Question is mandatory", "Off"]], [["Hide question for respondents", "Off"], ["Time settings (Timer)", "None"], ["Locked question for editing", "Off"]]],
-    single: [[["Layout", "Vertical"], ["Order answers", "Fixed"], ["Ordinal / Nominal", "Ordinal"]], [["Multiple columns", "No"], ["Preset answer", "No"], ["Show results", "Off"]]],
+    single: [[["Layout", "Vertical"], ["Order answers", "Fixed"], ["Ordinal / Nominal", "Nominal"]], [["Multiple columns", "No"], ["Preset answer", "No"], ["Show results", "Off"]]],
     multi: [[["Note for respondents", "Several answers possible"], ["Layout", "Vertical"]], [["Limit maximum selected answers", "No"], ["Limit minimum selected answers", "No"], ["Hide checkbox buttons", "Off"]]],
     grid: [[["Answers", "3"], ["Repeat header row", "No"]], [["Optimization of 'Table' on desktop computer", "Default (rows and columns in a table)"], ["Optimization of 'Table' on mobile device", "Default (each item with its own answers)"], ["Preset answer", "No"]]],
     text: [[["Size", "Three lines"], ["Width", "60"], ["Boxes", "1"]], [["List of previous answers under the question", "Off"], ["Disabled question", "Off"], ["Hide question for respondents", "Off"]]],
@@ -1170,7 +1195,7 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
     return { intro: read("intro"), single: read("single"), number: read("number"), if: read("if") };
   });
   eq(slBasic.intro.find(row => row[0] === "Vprašanje je obvezno"), ["Vprašanje je obvezno", "Izklopljeno"], "mandatory SL value");
-  eq(slBasic.single.find(row => row[0] === "Ordinalna / Nominalna"), ["Ordinalna / Nominalna", "Ordinalna"], "ordinal SL value");
+  eq(slBasic.single.find(row => row[0] === "Ordinalna / Nominalna"), ["Ordinalna / Nominalna", "Nominalna"], "nominal SL value");
   eq(slBasic.number, [["Št. celih mest / Št. decimalnih mest", "4 / 0"], ["Min.", "1906"], ["Maks.", "2012"], ["Prikaži meje pri izpolnjevanju", "Vklopljeno"]], "number SL Basic rows");
   eq(slBasic.if, [["Pogoj", "Q1 = [1] (Kavo)"], ["Prikaži vsebino pogoja", "Glede na pogoj"]], "IF Basic SL rows");
   eq(slBasic.intro[0], ["Črta za nagovorom", "Privzeto (črta je prikazana)"], "SL line value");
@@ -1692,13 +1717,14 @@ test("V1", "Typography +10%, serif card titles without badge, grid font matches 
 
 test("V2", "Exclusive None of the above in multi and IF coffee; None of the above is always last", THEMES, async theme => {
   for (const lang of ["en", "sl"]) {
+    const noDrink = lang === "en" ? "I don’t drink anything" : "Ničesar ne spijem";
     const noneLabel = lang === "en" ? "None of the above" : "Nič od navedenega";
     const otherLabel = lang === "en" ? "Other (please specify)" : "Drugo (dopišite)";
     const s = await open({ hash: hashFor(lang, theme) });
     const listText = sel => s.page.$$eval(sel, items => items.map(item => item.textContent));
-    eq((await listText("#single .option-label span")).at(-1), noneLabel, `${lang} single last`);
+    eq((await listText("#single .option-label span")).at(-1), noDrink, `${lang} single last`);
     eq((await listText("#multi .option-label span")).slice(-2), [otherLabel, noneLabel], `${lang} multi last two`);
-    eq((await listText("#if input[name='if-driver'] ~ span")).at(-1), noneLabel, `${lang} IF driver last`);
+    eq((await listText("#if input[name='if-driver'] ~ span")).at(-1), noDrink, `${lang} IF driver last`);
     eq((await listText("#if .reveal-content .option-label span")).slice(-2), [otherLabel, noneLabel], `${lang} IF coffee last two`);
 
     const multiBoxes = s.page.locator('#multi input[type="checkbox"]');
@@ -2534,6 +2560,87 @@ test("R4", "A failed language request can be retried without losing answers", ["
   eq(await page.locator("#language-error").textContent(), "", "error cleared");
   eq(errors, [], "no unhandled rejection");
   await page.close();
+});
+
+test("XQA1", "Grid focus survives responsive changes and tea Other preserves an inactive draft", THEMES, async theme => {
+  const { page, close } = await open({ hash: hashFor("en", theme, "grid"), w: 640, reduced: true });
+  const answer = page.locator('#grid [data-focus="grid-1-1"]');
+  await answer.focus();
+  await page.keyboard.press("Space");
+  for (const [width, layout] of [[580, ".phone-frame"], [640, ".grid-table"]]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator(`#grid ${layout}`).waitFor();
+    check(await answer.evaluate(el => el.checked && el === document.activeElement), `grid selection and focus at ${width}px`);
+  }
+  await page.locator('input[name="if-driver"]').nth(1).check();
+  const tea = page.locator('input[name="if-follow-tea"]');
+  const field = page.locator("#if .other-input");
+  await field.fill("rooibos");
+  await tea.first().check();
+  eq(await field.inputValue(), "", "inactive tea draft is hidden");
+  await tea.last().check();
+  eq(await field.inputValue(), "rooibos", "tea draft returns when Other is reselected");
+  await close();
+});
+
+test("XQA2", "Theme tip clears header links, Escape dismisses it, modified links keep browser defaults", THEMES, async theme => {
+  const { page, close } = await open({ hash: hashFor("en", theme), w: 320, h: 568, reduced: true });
+  const tip = page.locator(".theme-toggle .tip");
+  await page.locator(".theme-toggle").hover();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".theme-toggle .tip")).opacity === "1");
+  check(await tip.evaluate(el => {
+    const t = el.getBoundingClientRect();
+    return [...document.querySelectorAll(".header-link")].every(link => {
+      const r = link.getBoundingClientRect();
+      return !r.width || t.top >= r.bottom || t.bottom <= r.top || t.left >= r.right || t.right <= r.left;
+    });
+  }), "theme tooltip must not cover visible external links");
+  await page.keyboard.press("Escape");
+  await tip.waitFor({ state: "hidden", timeout: 2000 });
+  const intercepted = await page.evaluate(() => {
+    const failed = [];
+    for (const selector of [".brand", ".scroll-cue", '#index a[data-room="grid"]']) {
+      const link = document.querySelector(selector);
+      for (const key of ["ctrlKey", "metaKey", "shiftKey", "altKey", "middle"]) {
+        const type = key === "middle" ? "auxclick" : "click";
+        // Observe the application's decision, then suppress the actual new tab or download.
+        window.addEventListener(type, event => {
+          if (event.defaultPrevented) failed.push([selector, key]);
+          event.preventDefault();
+        }, { once: true });
+        link.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: key === "middle" ? 1 : 0, [key]: true }));
+      }
+    }
+    return failed;
+  });
+  eq(intercepted, [], "modified link activations intercepted");
+  await close();
+});
+
+test("XAWidth", "Horizontal layout depends on actual room for two answers", THEMES, async theme => {
+  for (const lang of ["en", "sl"]) {
+    const s = await open({ hash: hashFor(lang, theme, "multi"), reduced: true, w: 320, h: 800 });
+    const h = s.page.locator('[data-focus="multi-layout-horizontal"]');
+    const hint = s.page.locator("#multi-layout-hint");
+    eq(await h.getAttribute("aria-disabled"), "true", "multi cannot fit two answers");
+    eq(await s.page.locator('[data-focus="single-layout-horizontal"]').getAttribute("aria-disabled"), null, "single fits at the same width");
+    await h.evaluate(el => el.click());
+    check(await hint.isVisible(), "interaction explains why horizontal is unavailable");
+    eq(await hint.textContent(), (lang === "en" ? en : sl).ui.horizontalHint, "translated explanation");
+    eq(await h.getAttribute("aria-pressed"), "false", "vertical retained");
+    await h.press("Escape");
+    check(await hint.isHidden(), "Escape dismisses the explanation");
+    await s.page.setViewportSize({ width: 390, height: 800 });
+    await s.page.waitForSelector('[data-focus="multi-layout-horizontal"]:not([aria-disabled])');
+    await h.click();
+    check(await s.page.locator("#multi .options.horizontal").isVisible(), "horizontal works after widening");
+    await s.page.setViewportSize({ width: 320, height: 800 });
+    await s.page.waitForSelector('[data-focus="multi-layout-horizontal"][aria-disabled="true"]');
+    eq(await h.getAttribute("aria-pressed"), "false", "fall back to vertical when all choices wrap");
+    await h.press("Enter");
+    check(await hint.isVisible(), "keyboard activation explains unavailable layout");
+    await s.close();
+  }
 });
 
 // ---------- run ----------

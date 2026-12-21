@@ -399,7 +399,14 @@ function fitTooltip(trigger) {
   const tip = trigger?.querySelector?.(".tip");
   if (!tip || !tip.isConnected) return;
   tip.style.removeProperty("--tip-x");
+  tip.style.removeProperty("--tip-y");
   const rect = tip.getBoundingClientRect();
+  // On narrow screens the next header row can contain another set of controls.
+  const header = trigger.closest("header");
+  if (header) {
+    const shiftY = header.getBoundingClientRect().bottom + 4 - rect.top;
+    if (shiftY > 0) tip.style.setProperty("--tip-y", `${Math.ceil(shiftY)}px`);
+  }
   const pad = 8;
   let shift = 0;
   if (rect.left < pad) shift = Math.ceil(pad - rect.left);
@@ -414,6 +421,7 @@ function createHeader() {
   brand.href = hashFor("");
   brand.dataset.room = "";
   brand.addEventListener("click", event => {
+    if (!plainClick(event)) return;
     event.preventDefault();
     lastInteractionRoom = "";
     setHash("");
@@ -465,7 +473,12 @@ function createHero() {
   hero.append(cue);
 }
 
+function plainClick(event) {
+  return event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+}
+
 function navigate(event, id) {
+  if (!plainClick(event)) return;
   event.preventDefault();
   setHash(id);
   goToRoom(id, reducedMotion.matches);
@@ -578,7 +591,18 @@ function createFooter() {
   footer.append(disclaimer, credit, privacy, manual, node("p", "", ui("licenses")));
 }
 
+function activeFollowUp(specimen) {
+  return specimen.followUps.find(item => item.showWhen === state.ifDriver + 1);
+}
+
 function settingValue(specimen, setting, text) {
+  if (specimen.id === "if" && setting.key === "condition") {
+    const followUp = activeFollowUp(specimen);
+    const value = followUp
+      ? text.value.replace("{code}", followUp.showWhen).replace("{answer}", copy("spec.if.options")[state.ifDriver])
+      : text.noFollowUp;
+    return { value, mode: null };
+  }
   if (!setting.valueFrom) return { value: text.value, mode: null };
   const mode = setting.valueFrom === "layout" ? state.layouts[specimen.id] : String(state.lines);
   return { value: text.value[mode], mode };
@@ -687,9 +711,13 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
     if (hasExclusive && checked && index !== exclusiveIndex && inputs[exclusiveIndex]?.checked) {
       inputs[exclusiveIndex].checked = false;
     }
-    const clearOther = hasExclusive && checked && index === exclusiveIndex && otherField && onOther;
-    if (clearOther) onOther("");
+    if (hasExclusive && checked && index === exclusiveIndex && otherField) {
+      otherValue = "";
+      onOther("");
+    }
     syncExclusive();
+    // Keep an inactive Other draft out of the visible answer until reselected.
+    if (otherField) otherField.value = inputs[otherAt].checked ? otherValue : "";
     onChange(index, checked);
   };
   options.forEach((text, index) => {
@@ -708,7 +736,7 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
     if (other && index === otherAt) {
       const field = focusKey(node("input", "other-input"), `${name}-other`);
       field.type = "text";
-      field.value = otherValue;
+      field.value = input.checked ? otherValue : "";
       field.setAttribute("aria-label", `${text}: ${ui("otherInput")}`);
       otherField = field;
       const select = () => {
@@ -718,7 +746,11 @@ function optionList({ options, name, kind = "radio", selected, onChange, other, 
         }
       };
       field.addEventListener("click", select);
-      field.addEventListener("input", () => { select(); onOther(field.value); });
+      field.addEventListener("input", () => {
+        otherValue = field.value;
+        select();
+        onOther(otherValue);
+      });
       row.append(field);
     }
     list.append(row);
@@ -820,9 +852,11 @@ function gridView() {
 function refreshGrid(animate = true) {
   const previous = document.querySelector("#grid .grid-view");
   if (!previous) return;
+  const focus = previous.querySelector("input:focus")?.dataset.focus;
   const next = gridView();
   const play = moveElements(previous, next, 450);
   previous.replaceWith(next);
+  if (focus) next.querySelector(`[data-focus="${focus}"]`)?.focus();
   if (animate) play();
   const group = document.querySelector("#grid .pill-group");
   updateToggle(group, state.device, "grid-device");
@@ -830,7 +864,7 @@ function refreshGrid(animate = true) {
 
 function createReveal(region, specimen, animate) {
   region.replaceChildren();
-  const followUp = specimen.followUps.find(item => item.showWhen === state.ifDriver + 1);
+  const followUp = activeFollowUp(specimen);
   if (!followUp) return;
   const key = followUp.key;
   const isMulti = followUp.kind === "multi";
@@ -935,12 +969,52 @@ function createQuestion(specimen, card) {
       options: spec.options,
       name: "if-driver",
       selected: state.ifDriver,
-      onChange: index => { state.ifDriver = index; createReveal(region, specimen, true); }
+      onChange: index => {
+        state.ifDriver = index;
+        createReveal(region, specimen, true);
+        refreshSettings("if");
+      }
     }));
     card.append(fieldset, region);
     createReveal(region, specimen, false);
   }
 }
+
+function setLayout(id, group, options, value) {
+  state.layouts[id] = value;
+  options.classList.toggle("horizontal", value === "horizontal");
+  updateToggle(group, value, `${id}-layout`);
+  refreshSettings(id);
+}
+
+function checkLayout(options) {
+  const { id } = options.closest(".room");
+  const top = options.closest(".specimen").querySelector(".card-top");
+  const group = top.querySelector(".pill-group");
+  const button = group.querySelector(`[data-focus="${id}-layout-horizontal"]`);
+  // Measure the actual wrapping before paint, including translated labels and the Other field.
+  options.classList.add("horizontal");
+  const fits = [...options.children].some(row => row.previousElementSibling?.offsetTop === row.offsetTop);
+  if (!fits && state.layouts[id] === "horizontal") setLayout(id, group, options, "vertical");
+  options.classList.toggle("horizontal", state.layouts[id] === "horizontal");
+  if (fits) {
+    button.removeAttribute("aria-disabled");
+    button.removeAttribute("aria-describedby");
+    top.querySelector(".layout-hint")?.remove();
+  } else if (!button.hasAttribute("aria-disabled")) {
+    const hint = node("p", "layout-hint", ui("horizontalHint"));
+    hint.hidden = true;
+    hint.id = `${id}-layout-hint`;
+    hint.setAttribute("role", "tooltip");
+    top.append(hint);
+    button.setAttribute("aria-disabled", "true");
+    button.setAttribute("aria-describedby", hint.id);
+  }
+}
+
+const layoutObserver = new ResizeObserver(entries => {
+  for (const { target } of entries) if (target.isConnected) checkLayout(target);
+});
 
 function createCard(specimen) {
   const card = node("div", "specimen");
@@ -951,15 +1025,27 @@ function createCard(specimen) {
   top.append(title);
   const id = specimen.id;
   if (id === "single" || id === "multi") {
-    top.append(toggle(ui("layout"), [["vertical", ui("vertical")], ["horizontal", ui("horizontal")]], state.layouts[id], (value, group) => {
+    const layout = toggle(ui("layout"), [["vertical", ui("vertical")], ["horizontal", ui("horizontal")]], state.layouts[id], (value, group) => {
+      const hint = top.querySelector(".layout-hint");
+      if (value === "horizontal" && hint) {
+        // Safari does not focus a button when tapped. Focus enables blur and Escape dismissal.
+        horizontal.focus({ preventScroll: true });
+        hint.hidden = false;
+        return;
+      }
       const options = card.querySelector(".options");
       const play = moveElements(options, options, 300);
-      state.layouts[id] = value;
-      options.classList.toggle("horizontal", value === "horizontal");
-      updateToggle(group, value, `${id}-layout`);
-      refreshSettings(id);
+      setLayout(id, group, options, value);
       play();
-    }, `${id}-layout`));
+    }, `${id}-layout`);
+    const horizontal = layout.lastElementChild;
+    const hideHint = () => {
+      const hint = top.querySelector(".layout-hint");
+      if (hint) hint.hidden = true;
+    };
+    horizontal.addEventListener("blur", hideHint);
+    horizontal.addEventListener("keydown", event => { if (event.key === "Escape") hideHint(); });
+    top.append(layout);
   } else if (id === "grid") {
     top.append(toggle(ui("device"), [["pc", ui("pc")], ["phone", ui("phone")]], state.device, value => {
       if (value !== state.device) { state.device = value; refreshGrid(); }
@@ -987,6 +1073,7 @@ function render() {
   createIndex();
   createFooter();
   const gallery = document.querySelector("#gallery");
+  layoutObserver.disconnect();
   gallery.replaceChildren();
   roomEls.clear();
   currentRoomEl = null;
@@ -1016,6 +1103,11 @@ function render() {
     return room;
   });
   gallery.replaceChildren(fragment);
+  const choices = gallery.querySelectorAll("#single .options, #multi .options");
+  for (const options of choices) layoutObserver.observe(options);
+  document.fonts?.ready.then(() => {
+    for (const options of choices) if (options.isConnected) checkLayout(options);
+  });
   if (observer) {
     const below = scrollY === 0 && innerHeight <= 1050
       ? rooms.slice(1)
@@ -1098,10 +1190,21 @@ async function start() {
     });
     const handleTip = event => {
       const trigger = event.target?.closest?.(".header-link, .theme-toggle, #index a");
-      if (trigger) fitTooltip(trigger);
+      if (!trigger || trigger.contains(event.relatedTarget)) return;
+      trigger.removeAttribute("data-tip-dismissed");
+      fitTooltip(trigger);
     };
     document.addEventListener("pointerover", handleTip);
     document.addEventListener("focusin", handleTip);
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      for (const tip of document.querySelectorAll(":is(:hover,:focus-visible) > .tip")) {
+        tip.parentElement.setAttribute("data-tip-dismissed", "");
+      }
+    });
+    window.addEventListener("resize", () => {
+      for (const tip of document.querySelectorAll(":is(:hover,:focus-visible) > .tip")) fitTooltip(tip.parentElement);
+    });
     document.querySelector("#gallery").addEventListener("focusin", event => {
       lastInteractionRoom = event.target.closest(".room")?.id || "";
     });
