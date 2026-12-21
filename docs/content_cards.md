@@ -2,6 +2,10 @@
 
 Card format: element title (`<h2>` in Fraunces serif without a badge), one-line hook, what it is (`<h3>`), when to use (`<h3>`), and key 1KA settings (`<h3>`) split into **Basic** / **Osnovno** and **Advanced** / **Napredno** (or **Condition types** / **Vrste pogojev** on IF). Every card is available in EN and SL.
 
+The opening link **Try a question** / **Preizkusite vprašanje** jumps to Single answer. Introduction remains first in the gallery. The opening note explains that answers are never saved or sent.
+
+Every panel initially shows the hook and **What it is**. **Uses and settings** / **Uporaba in nastavitve** reveals when to use the element, the settings and the manual link. Panels open independently and retain their state across language and theme changes.
+
 - **⚑** marks Slovenian wording written by the project team (not taken from 1KA).
 - **Default theme:** Omega (falls back to Midnight when `backdrop-filter` is unsupported).
 - **EN settings display:** English names only (no `"in 1KA:"` subtitle lines in EN mode).
@@ -142,6 +146,8 @@ Card format: element title (`<h2>` in Fraunces serif without a badge), one-line 
 ---
 
 ## Header links, tooltips, and manual links
+
+At widths up to 760 px, **Related links** / **Povezave** opens a list of the four destinations with their names visible. Escape closes it and returns focus to the button.
 
 | Button | Glyph (EN / SL) | Tooltip label (with `" (opens in a new tab)"` / `" (odpre se v novem zavihku)"`) | URL (EN / SL) |
 |---|---|---|---|

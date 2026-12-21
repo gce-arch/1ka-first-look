@@ -69,6 +69,20 @@ async function open({ hash = "", w = 1440, h = 900, reduced = false, init = null
   return { page, context, errors, requests, close: () => context.close() };
 }
 
+// Only open details in checks that exercise the settings, manual, or expanded layout.
+async function expandInfo(page, ids = IDS) {
+  await page.evaluate(async ids => {
+    const details = ids.map(id => {
+      const room = document.getElementById(id);
+      const toggle = room.querySelector(".info-toggle");
+      if (toggle.getAttribute("aria-expanded") === "false") toggle.click();
+      return room.querySelector(".info-details");
+    });
+    await Promise.all(details.flatMap(el => el.getAnimations().map(anim => anim.finished)));
+    if (details.some(el => !el.getClientRects().length)) throw new Error("Missing expanded details");
+  }, ids);
+}
+
 const hashFor = (lang, theme, room = "") => `#${lang}${room ? `/${room}` : ""}/${theme}`;
 const allText = page => page.evaluate(() => document.body.innerText);
 const labels = page => page.evaluate(() => [...document.querySelectorAll("[aria-label]")].map(item => item.getAttribute("aria-label")));
@@ -188,7 +202,7 @@ async function contrastAudit(page, selectors, { icons = false } = {}) {
   return { ...worst, count };
 }
 
-const TEXT_SELECTORS = "h1,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
+const TEXT_SELECTORS = "h1,.hero-privacy,.info-toggle,.brand,.scroll-cue,.lang-code,.lang-sub,.pill-group:not(.language-toggle) button,.hook,.section-label,.setting-main,.setting-value,.setting-tag,.settings-note,.manual a,.card-title,legend,.question-title,.intro-copy,.option-label span,.note,.hint,.grid-table th,.if-badge,footer p,footer a,.info p";
 
 const tests = [];
 const test = (id, name, themes, fn) => tests.push({ id, name, themes, fn });
@@ -203,6 +217,7 @@ test("1", "Seven rooms in order, no console errors", THEMES, async theme => {
 
 test("2", "SL shows no English, answers survive an EN round trip", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   await s.page.locator("#single input[value='1']").check();
   await setLang(s.page, "sl");
   for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
@@ -289,6 +304,7 @@ test("7", "Layout toggle keeps answers", THEMES, async theme => {
 
 test("8", "Keyboard: Tab reaches every control with a visible ring, arrows move in radio groups", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   const seen = new Set();
   const ringless = [];
   for (let i = 0; i < 200; i++) {
@@ -342,6 +358,7 @@ test("10", "Text size toggle keeps the text", THEMES, async theme => {
 const ROWS = { intro: [2, 3], single: [3, 3], multi: [2, 3], grid: [2, 3], text: [3, 3], number: [4, 3], if: [2, 6] };
 test("11", "Reduced motion, info cards, footer", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), reduced: true });
+  await expandInfo(s.page);
   eq(await s.page.$$eval(".card-title", items => items.map(item => item.textContent)), IDS.map(id => en.spec[id].title), "element names on the example cards");
   eq(await s.page.$$eval(".info", cards => cards.map(card => card.firstElementChild.className)), IDS.map(() => "hook"), "info cards open with the tagline");
   for (const id of IDS) {
@@ -384,7 +401,9 @@ test("M1", "Hero numbers, no overflow, rail clear of text", THEMES, async theme 
 test("M2", "Wording, no 'question types'", THEMES, async theme => {
   for (const lang of ["en", "sl"]) {
     const s = await open({ hash: hashFor(lang, theme) });
+    await expandInfo(s.page);
     const data = lang === "en" ? en : sl;
+    eq(await s.page.locator(".scroll-cue").getAttribute("data-room"), "single", "try a question targets the first interactive example");
     const body = (await allText(s.page)) + (await labels(s.page)).join("\n");
     for (const key of ["hero", "scroll"]) check(body.includes(data.ui[key]), `${lang} missing ${key}`);
     check(data.ui.subline === undefined && await s.page.locator(".hero-subline").count() === 0, `${lang} header subline must be removed`);
@@ -396,6 +415,7 @@ test("M2", "Wording, no 'question types'", THEMES, async theme => {
 
 test("M3", "Settings names", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   for (const id of IDS) {
     await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
     const entries = Object.values(en.spec[id].settings);
@@ -423,6 +443,7 @@ test("M4", "Layout value follows the toggle", THEMES, async theme => {
   for (const lang of ["en", "sl"]) {
     const data = lang === "en" ? en : sl;
     const s = await open({ hash: hashFor(lang, theme) });
+    await expandInfo(s.page);
     for (const id of ["single", "multi"]) {
       await s.page.locator(`#${id} .pill-group:not(.level-toggle) button`).nth(1).click();
       check((await s.page.locator(`#${id} .settings`).innerText()).includes(data.spec[id].settings.layout.value.horizontal), `${lang} ${id} horizontal value`);
@@ -501,6 +522,7 @@ test("M6", "Footer lines and links", THEMES, async theme => {
 
 test("M7", "Default tags", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   const tags = () => s.page.$$eval(".setting-tag", items => items.map(item => item.textContent));
   eq(await tags(), ["default", "default"], "Basic tags with single vertical (single layout, grid header; intro Default omitted)");
   await s.page.locator("#single .pill-group:not(.level-toggle) button").nth(1).click();
@@ -519,6 +541,7 @@ test("M7", "Default tags", THEMES, async theme => {
 
 test("M8", "Settings level toggle: two separate lists", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   const names = id => s.page.$$eval(`#${id} .settings .setting-main`, items => items.map(item => item.textContent));
   for (const id of IDS) {
     const basic = await names(id);
@@ -615,6 +638,7 @@ test("O2", "Glass anatomy", ["omega"], async () => {
 
 test("O3", "Contrast of text on the real page background", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   const result = await contrastAudit(s.page, TEXT_SELECTORS);
   console.log(`      O3 ${theme}: lowest ${result.ratio.toFixed(2)}:1 (needs ${result.need}) on ${result.what}, ${result.count} samples`);
   check(result.ratio >= result.need, `lowest ${result.ratio.toFixed(2)} < ${result.need} on ${result.what}`);
@@ -666,6 +690,7 @@ test("O5", "Backdrop-filter budget, canvas pause, Midnight runs no Omega", THEME
 
 test("O6", "Backdrop-filter forced off stays readable; Tab reaches every icon", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   await s.page.addStyleTag({ content: "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}" });
   const result = await contrastAudit(s.page, TEXT_SELECTORS);
   console.log(`      O6 ${theme}: lowest ${result.ratio.toFixed(2)}:1 without backdrop-filter`);
@@ -774,13 +799,14 @@ test("N2", "Manual links: question types everywhere except the IF card, which us
   const types = { sl: "https://www.1ka.si/d/pomoc/prirocniki/tipi-vprasanj", en: "https://www.oneclicksurvey.com/d/help/manuals/question-types" };
   const conditions = { sl: "https://www.1ka.si/d/pomoc/vodic-za-uporabnike/urejanje/vprasalnik/pogoji", en: "https://www.oneclicksurvey.com/d/help/user-guide/edit/questionnaire/conditions" };
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   await mark(s.page);
   for (const lang of ["en", "sl", "en"]) {
     if (lang !== (await s.page.evaluate(() => document.documentElement.lang))) await setLang(s.page, lang);
     const data = lang === "en" ? en : sl;
     eq(data.ui.manual.url, types[lang], `${lang} question-types url`);
     eq(data.ui.manual.conditions, conditions[lang], `${lang} conditions url`);
-    const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, room: item.closest(".room")?.id || "footer", inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info").lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
+    const links = await s.page.$$eval(".manual a", items => items.map(item => ({ href: item.href, target: item.target, rel: item.rel, label: item.getAttribute("aria-label"), text: item.textContent, room: item.closest(".room")?.id || "footer", inInfo: !!item.closest(".info"), inFooter: !!item.closest("footer"), last: item.closest(".info") ? item.closest(".info-details")?.lastElementChild === item.parentElement : true, size: parseFloat(getComputedStyle(item).fontSize) })));
     eq(links.map(item => item.room), [...IDS, "footer"], `${lang} order`);
     eq([links.filter(item => item.inInfo).length, links.filter(item => item.inFooter).length], [7, 1], `${lang} placement`);
     const wrong = links.filter(item => item.href !== norm(item.room === "if" ? conditions[lang] : types[lang]) || item.target !== "_blank" || !/noopener/.test(item.rel) || item.text !== data.ui.manual.label || item.label !== data.ui.manual.label + NEW_TAB[lang] || !item.last || Math.abs(item.size - (item.inFooter ? 16.94 : 15.4)) > 0.5);
@@ -848,6 +874,7 @@ test("N3", "IF room: Coffee preselected (multi), one follow-up per listed drink,
 
 test("XA1", "Basic condition follows the drink, including branches without follow-ups", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme, "if"), reduced: true });
+  await expandInfo(s.page);
   const condition = s.page.locator("#if .settings .setting-value").first();
   const drink = s.page.locator('#if input[name="if-driver"]');
   for (const lang of ["en", "sl"]) {
@@ -1035,6 +1062,7 @@ test("N8", "Default theme is Omega; theme button has fixed label + aria-pressed;
 test("N9", "EN mode shows no in 1KA captions and none of the Slovenian setting names", THEMES, async theme => {
   const slNames = [...new Set(Object.values(en.spec).flatMap(spec => Object.values(spec.settings).filter(entry => entry.nameSl && entry.nameSl !== entry.nameEn).map(entry => entry.nameSl)))];
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   let blob = "";
   for (const id of IDS) {
     for (const index of [0, 1]) {
@@ -1098,6 +1126,8 @@ test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1
   await s.page.setViewportSize({ width: 390, height: 844 });
   for (const lang of ["en", "sl"]) {
     await setLang(s.page, lang);
+    await s.page.locator(".links-toggle").click();
+    eq(await s.page.locator(".header-link:visible").count(), 4, "four mobile links after opening");
     const fit = await s.page.evaluate(() => [...document.querySelectorAll(".header-link")].map(link => {
       const glyph = link.querySelector(".glyph");
       const box = link.getBoundingClientRect();
@@ -1108,7 +1138,7 @@ test("N10", "Header glyphs are text: 1KA, Panel, CDI, WebSM, small text at 4.5:1
     }));
     check(fit.every(Boolean), `${theme} 390 ${lang} glyph fit`);
   }
-  const narrow = await contrastAudit(s.page, ".glyph-mark,.glyph-sub");
+  const narrow = await contrastAudit(s.page, ".glyph-mark,.glyph-sub,.link-name");
   console.log(`      N10 ${theme}/390: lowest glyph contrast ${narrow.ratio.toFixed(2)}:1 over ${narrow.count} samples`);
   check(narrow.count > 0 && narrow.ratio >= 4.5, `390 glyph contrast ${narrow.ratio.toFixed(2)} on ${narrow.what}`);
   await s.close();
@@ -1137,6 +1167,7 @@ test("N12", "IF card: Basic / Condition types, five condition types, note remove
     sl: { toggle: ["Osnovno", "Vrste pogojev"], title: "Ključne nastavitve 1KA", types: [["Vprašanje", "Odgovor na prejšnje vprašanje, npr. Q1 = [1]"], ["Naključne skupine", "Skupine po zaporedni številki (Število skupin), npr. za poskuse"], ["Kalkulacija", "Izračun na podlagi vrednosti odgovorov"], ["Kvota", "Omejitev števila respondentov za celotno anketo ali posamezen odgovor"], ["Naprava", "Računalnik, Telefon, Tablica, Robot"], ["Nadaljevalni pogoj", "IF→ pri odgovoru"]] }
   };
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
     const want = expected[lang];
@@ -1171,6 +1202,7 @@ test("N13", "Official 1KA English names and values in EN mode", THEMES, async th
     if: [[["Condition", "Q1 = [1] (Coffee)"], ["Display conditional content", "If condition is met"]]]
   };
   const s = await open({ hash: hashFor("en", theme) });
+  await expandInfo(s.page);
   const read = id => s.page.$$eval(`#${id} .settings li`, items => items.map(item => [item.querySelector(".setting-main").textContent, item.querySelector(".setting-value")?.textContent ?? ""]));
   for (const id of IDS) {
     eq(await read(id), expected[id][0], `${id} Basic`);
@@ -1397,6 +1429,7 @@ test("N18", "One click toggles Omega and Midnight and the URL theme segment", TH
 
 test("N19", "Question card lifts forward; info and chrome sit back and clear contrast", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800 });
+  await expandInfo(s.page);
   const knobs = await s.page.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
     return {
@@ -1667,6 +1700,7 @@ test("N19", "Question card lifts forward; info and chrome sit back and clear con
 // ---------- Mark V ----------
 test("V1", "Typography +10%, serif card titles without badge, grid font matches answer labels, clean fit at 1440/1280/390/320", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), w: 1440, h: 900, reduced: true });
+  await expandInfo(s.page);
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
     for (const [w, h] of [[1440, 900], [1280, 800], [390, 844], [320, 568]]) {
@@ -1770,6 +1804,7 @@ test("V2", "Exclusive None of the above in multi and IF coffee; None of the abov
 
 test("V3", "Mark V content: SL single when text, grid rows, number settings and limits", THEMES, async theme => {
   const s = await open({ hash: hashFor("sl", theme) });
+  await expandInfo(s.page);
   check((await s.page.locator("#single .info").innerText()).includes("Medsebojno izključujoči se odgovori."), "SL single when wording");
   eq(await s.page.$$eval("#grid .grid-table tbody th", items => items.map(i => i.textContent)), ["Trenutno se počutim spočit/-a", "Trenutno se počutim mirno", "Veselim se preostanka dneva"], "SL grid rows");
   check(!(await s.page.locator("#number .info").innerText()).includes("Polje za enoto"), "SL number unit removed");
@@ -1786,7 +1821,7 @@ test("V4", "320 px wide: header fits, side rail shrinks, zero horizontal overflo
     const r = await s.page.evaluate(() => {
       const header = document.querySelector("header");
       const hb = header.getBoundingClientRect();
-      const childrenFit = [...header.children].every(ch => {
+      const childrenFit = [...header.children].filter(ch => ch.getClientRects().length).every(ch => {
         const b = ch.getBoundingClientRect();
         return b.left >= hb.left - 1 && b.right <= hb.right + 1 && b.left >= 0 && b.right <= innerWidth + 0.5;
       });
@@ -1835,6 +1870,7 @@ test("V5", "Forced-colors mode keeps selected radios, checkboxes and toggle pill
   const pillHoriz = await pillGroup.screenshot();
   check(Buffer.compare(pillVert, pillHoriz) !== 0, `${theme} forced-colors specimen toggle unchanged`);
 
+  await expandInfo(page, ["single"]);
   const levelGroup = page.locator("#single .level-toggle");
   const levelBasic = await levelGroup.screenshot();
   await levelGroup.locator("button").nth(1).click();
@@ -1899,16 +1935,16 @@ test("V7", "Skip link is first focusable and reaches main; theme and language ar
   await s.close();
 });
 
-test("V8", "Tooltips are not cut off at the screen edge at 390 px", THEMES, async theme => {
+test("V8", "Tooltips stay inside the screen at 800, 390 and 320 px", THEMES, async theme => {
   const s = await open({ hash: hashFor("en", theme), w: 390, h: 844, reduced: true });
   for (const lang of ["en", "sl"]) {
     if (lang === "sl") await setLang(s.page, "sl");
-    for (const [w, h] of [[390, 844], [320, 568]]) {
+    for (const [w, h] of [[800, 844], [390, 844], [320, 568]]) {
       await s.page.setViewportSize({ width: w, height: h });
       await s.page.waitForTimeout(40);
-      const triggers = await s.page.locator(".header-link, .theme-toggle, #index a").count();
+      const triggers = await s.page.locator(".header-link:visible, .theme-toggle, #index a").count();
       for (let i = 0; i < triggers; i++) {
-        const el = s.page.locator(".header-link, .theme-toggle, #index a").nth(i);
+        const el = s.page.locator(".header-link:visible, .theme-toggle, #index a").nth(i);
         await el.scrollIntoViewIfNeeded();
         await el.hover();
         await s.page.waitForTimeout(25);
@@ -1983,6 +2019,7 @@ test("V9", "omega.css has no CSS nesting and fits budget", ["repo"], async () =>
 
 test("V10", "Zero English leaked in SL mode across all interactive states", THEMES, async theme => {
   const s = await open({ hash: hashFor("sl", theme) });
+  await expandInfo(s.page);
   for (const id of IDS) await s.page.locator(`#${id} .level-toggle button`).nth(1).click();
   await s.page.locator("#number-answer").fill("1800");
   const blobs = [];
@@ -2062,15 +2099,15 @@ test("VI3", "Hashchange with theme + room switch preserves answers and avoids sc
   await s.close();
 });
 
-test("VI4", "Tooltips on header links, theme toggle, and #index rail are never occluded at 390/320", THEMES, async theme => {
+test("VI4", "Visible header and #index tooltips are never occluded at 800, 390 and 320 px", THEMES, async theme => {
   for (const lang of ["en", "sl"]) {
     const s = await open({ hash: hashFor(lang, theme), w: 390, h: 844, reduced: true });
-    for (const [w, h] of [[390, 844], [320, 568]]) {
+    for (const [w, h] of [[800, 844], [390, 844], [320, 568]]) {
       await s.page.setViewportSize({ width: w, height: h });
       await s.page.waitForTimeout(40);
-      const count = await s.page.locator(".header-link, .theme-toggle, #index a").count();
+      const count = await s.page.locator(".header-link:visible, .theme-toggle, #index a").count();
       for (let i = 0; i < count; i++) {
-        const el = s.page.locator(".header-link, .theme-toggle, #index a").nth(i);
+        const el = s.page.locator(".header-link:visible, .theme-toggle, #index a").nth(i);
         await el.scrollIntoViewIfNeeded();
         await el.hover();
         await s.page.waitForTimeout(30);
@@ -2197,6 +2234,7 @@ test("VI9", "Document title exists and number input sets aria-invalid when out o
 
 test("W1", "Slovenian mode: no visible text in any state contains x or X", THEMES, async theme => {
   const s = await open({ hash: hashFor("sl", theme), w: 1280, h: 800 });
+  await expandInfo(s.page);
   const seen = new Set();
   const scan = async tag => {
     const text = await s.page.evaluate(() => [document.title, document.body.innerText, ...[...document.querySelectorAll("[aria-label],[title]")].flatMap(e => [e.getAttribute("aria-label"), e.getAttribute("title")]), ...[...document.querySelectorAll("input[type=text],textarea")].map(e => e.getAttribute("placeholder"))].filter(Boolean).join("\n"));
@@ -2641,6 +2679,55 @@ test("XAWidth", "Horizontal layout depends on actual room for two answers", THEM
     check(await hint.isVisible(), "keyboard activation explains unavailable layout");
     await s.close();
   }
+});
+
+test("XB1", "Independent information panels preserve focus, settings and language state", THEMES, async theme => {
+  const s = await open({ hash: hashFor("en", theme), w: 1280, h: 800, reduced: true });
+  const { page } = s;
+  eq(await page.locator(".info-toggle[aria-expanded=false]").count(), 7, "details start collapsed");
+  eq(await page.locator(".info-details:visible").count(), 0, "details hidden");
+  eq(await page.locator(".info > .section-label:visible").allTextContents(), IDS.map(() => en.ui.what), "What it is stays visible");
+  await page.locator(".scroll-cue").click();
+  eq(await page.evaluate(() => document.activeElement.id), "single-title", "first question gets focus");
+  const button = page.locator("#single .info-toggle");
+  await button.focus();
+  const top = () => page.locator("#single .specimen").evaluate(el => el.getBoundingClientRect().top);
+  const y = await top();
+  await page.keyboard.press("Enter");
+  eq(await top(), y, "opening information leaves the example in place");
+  await page.locator("#single .level-toggle button").last().click();
+  await page.locator("#multi .info-toggle").click();
+  await setLang(page, "sl");
+  await page.locator(".theme-toggle").click();
+  await page.waitForFunction(old => (document.documentElement.dataset.theme || "midnight") !== old, theme);
+  eq(await page.locator(".info-details:visible").count(), 2, "independent open panels survive both switches");
+  eq(await button.textContent(), sl.ui.details, "translated disclosure");
+  eq(await page.locator("#single .level-toggle button").last().getAttribute("aria-pressed"), "true", "advanced selection retained");
+  await button.press("Space");
+  eq(await page.locator(".info-details:visible").count(), 1, "only the requested panel closed");
+  await s.close();
+});
+
+test("XB2", "Compact header and partially collapsed information on phones", THEMES, async theme => {
+  const s = await open({ hash: hashFor("sl", theme), w: 320, h: 568, reduced: true });
+  const { page } = s;
+  const menu = page.locator(".links-toggle");
+  eq(await page.locator(".header-link:visible").count(), 0, "links tucked away");
+  await menu.press("Enter");
+  eq(await page.locator(".header-link:visible").count(), 4, "all destinations available");
+  await page.keyboard.press("Tab");
+  check(await page.locator(".header-link").first().evaluate(el => el === document.activeElement), "Tab reaches first external link");
+  await page.keyboard.press("Escape");
+  check(await menu.evaluate(el => el === document.activeElement && el.getAttribute("aria-expanded") === "false"), "Escape closes and returns focus");
+  await menu.click();
+  await page.locator("h1").click();
+  eq(await menu.getAttribute("aria-expanded"), "false", "outside click dismisses links");
+  eq(await page.locator(".hero-privacy").innerText(), sl.ui.tryPrivacy, "privacy reassurance");
+  eq(await page.locator(".info-details:visible").count(), 0, "starts partially collapsed on mobile");
+  await page.locator("#if .info-toggle").click();
+  check(await page.locator("#if .manual a").isVisible(), "manual accessible");
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "expanded content fits");
+  await s.close();
 });
 
 // ---------- run ----------

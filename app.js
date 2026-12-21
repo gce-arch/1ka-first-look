@@ -13,6 +13,7 @@ const state = {
   ifOther: { coffee: "", tea: "", water: "" },
   layouts: { single: "vertical", multi: "vertical" },
   levels: {},
+  expanded: {},
   theme: null,
   device: matchMedia("(max-width: 600px)").matches ? "phone" : "pc",
   lines: 3
@@ -447,6 +448,16 @@ function createHeader() {
   paintThemeButton(themeButton);
   themeButton.addEventListener("click", () => setTheme(state.theme === "omega" ? "midnight" : "omega"));
   const links = node("div", "header-links");
+  links.id = "header-links";
+  const menu = node("button", "links-toggle");
+  menu.type = "button";
+  menu.setAttribute("aria-label", ui("linksMenu"));
+  menu.setAttribute("aria-controls", links.id);
+  menu.setAttribute("aria-expanded", "false");
+  menu.append(svg([path("M4 6h16M4 12h16M4 18h16")]));
+  menu.addEventListener("click", () => {
+    menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true"));
+  });
   for (const key of ["oneka", "panel", "cdi", "websm"]) {
     const label = `${ui(`link.${key}.label`)}${ui("newTab")}`;
     const link = node("a", `header-link link-${key}`);
@@ -456,10 +467,20 @@ function createHeader() {
     link.setAttribute("aria-label", label);
     const tip = node("span", "tip", label);
     tip.setAttribute("aria-hidden", "true");
-    link.append(headerGlyph(key), tip);
+    link.append(headerGlyph(key), node("span", "link-name", ui(`link.${key}.label`)), tip);
     links.append(link);
   }
-  header.append(brand, languages, themeButton, links);
+  header.append(brand, languages, themeButton, menu, links);
+}
+
+function closeLinks(event) {
+  const menu = document.querySelector('.links-toggle[aria-expanded="true"]');
+  if (!menu) return;
+  if (event.type === "keydown") {
+    if (event.key !== "Escape") return;
+    menu.focus();
+  } else if (event.target.closest(".links-toggle, .header-links")) return;
+  menu.setAttribute("aria-expanded", "false");
 }
 
 function createHero() {
@@ -467,10 +488,12 @@ function createHero() {
   hero.replaceChildren();
   hero.append(node("h1", "", ui("hero")));
   const cue = node("a", "scroll-cue", ui("scroll"));
-  cue.href = hashFor("intro");
-  cue.dataset.room = "intro";
-  cue.addEventListener("click", event => navigate(event, "intro"));
-  hero.append(cue);
+  cue.href = hashFor("single");
+  cue.dataset.room = "single";
+  cue.addEventListener("click", event => navigate(event, "single"));
+  const actions = node("div", "hero-actions");
+  actions.append(cue, node("span", "hero-privacy", ui("tryPrivacy")));
+  hero.append(actions);
 }
 
 function plainClick(event) {
@@ -661,9 +684,27 @@ function createInfo(specimen) {
   const base = `spec.${specimen.id}`;
   info.append(el("p", "hook", `${base}.hook`));
   info.append(node("h3", "section-label", ui("what")), el("p", "", `${base}.what`));
-  info.append(node("h3", "section-label", ui("when")), el("p", "", `${base}.when`));
+
+  const details = node("div", "info-details");
+  details.id = `${specimen.id}-details`;
+  const button = node("button", "info-toggle", ui("details"));
+  button.type = "button";
+  button.id = `${specimen.id}-toggle`;
+  button.setAttribute("aria-controls", details.id);
+  button.setAttribute("aria-labelledby", `${button.id} ${specimen.id}-title`);
+  const setExpanded = expanded => {
+    state.expanded[specimen.id] = expanded;
+    button.setAttribute("aria-expanded", String(expanded));
+    details.inert = !expanded;
+    details.hidden = !expanded;
+  };
+  setExpanded(Boolean(state.expanded[specimen.id]));
+  button.addEventListener("click", () => setExpanded(details.hidden));
+  info.append(button, details);
+
+  details.append(node("h3", "section-label", ui("when")), el("p", "", `${base}.when`));
   const settingsTitle = locales[state.language].spec[specimen.id].settingsTitle;
-  info.append(node("h3", "section-label", settingsTitle || ui("settings")));
+  details.append(node("h3", "section-label", settingsTitle || ui("settings")));
   state.levels[specimen.id] ??= "basic";
   const body = node("div", "settings-body");
   const prefix = `${specimen.id}-level`;
@@ -674,9 +715,9 @@ function createInfo(specimen) {
     fillSettings(body, specimen);
   }, prefix);
   level.classList.add("level-toggle");
-  info.append(level, body);
+  details.append(level, body);
   fillSettings(body, specimen);
-  info.append(manualLink(specimen.id === "if" ? ui("manual.conditions") : ui("manual.url")));
+  details.append(manualLink(specimen.id === "if" ? ui("manual.conditions") : ui("manual.url")));
   return info;
 }
 
@@ -1181,6 +1222,17 @@ async function start() {
         }
       });
     }
+    matchMedia("(max-width: 760px)").addEventListener("change", event => {
+      const menu = document.querySelector(".links-toggle");
+      if (!event.matches) menu.setAttribute("aria-expanded", "false");
+      else if (document.activeElement.closest(".header-links")) menu.focus();
+    });
+    document.addEventListener("click", closeLinks);
+    document.addEventListener("focusin", event => {
+      // Let pointer clicks finish before collapsing a menu that shifts the page.
+      if (event.target.matches(":focus-visible")) closeLinks(event);
+    });
+    document.addEventListener("keydown", closeLinks);
     const skip = document.querySelector(".skip-link");
     skip?.addEventListener("click", event => {
       event.preventDefault();
