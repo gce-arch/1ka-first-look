@@ -2192,7 +2192,7 @@ test("VI6", "Hovering a footer link does not double-dim links in other paragraph
   await s.close();
 });
 
-test("VI7", "Omega live reduced-motion stops starfield and pointerleave clears sheen", ["omega"], async () => {
+test("VI7", "Omega live reduced-motion stops starfield and glass lighting stays fixed on hover", ["omega"], async () => {
   const s = await open({ hash: "#en/omega", w: 1280, h: 800 });
   check(await s.page.evaluate(() => window.omega?.running === true), "omega running before reduce");
   await s.page.emulateMedia({ reducedMotion: "reduce" });
@@ -2201,12 +2201,14 @@ test("VI7", "Omega live reduced-motion stops starfield and pointerleave clears s
   await s.close();
 
   const s2 = await open({ hash: "#en/omega", w: 1280, h: 800 });
-  await s2.page.locator("#intro .specimen").hover();
-  await s2.page.waitForTimeout(60);
-  check(await s2.page.evaluate(() => Boolean(document.querySelector("#intro .specimen").style.getPropertyValue("--mx"))), "sheen --mx set on hover");
-  await s2.page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent("pointerleave")));
-  await s2.page.waitForTimeout(50);
-  eq(await s2.page.evaluate(() => document.querySelector("#intro .specimen").style.getPropertyValue("--mx")), "", "sheen --mx cleared on pointerleave");
+  for (const selector of ["header", "#intro .specimen", "#index"]) {
+    const pane = s2.page.locator(selector);
+    const lighting = () => pane.evaluate(el => getComputedStyle(el, "::before").backgroundImage);
+    const initial = await lighting();
+    await pane.hover();
+    await s2.page.waitForTimeout(100);
+    eq(await lighting(), initial, selector + " lighting stays fixed");
+  }
   await s2.close();
 });
 
@@ -2304,7 +2306,7 @@ test("G1", "Omega glass tablet anatomy, quiet info/Midnight unchanged, card text
       }).length
     };
   });
-  check(g.radius === "24px" && g.shadows >= 8 && g.hasInset && g.beforeGradCount >= 2 && g.afterBorder && parseFloat(g.afterPad) >= 2 && g.infoQuiet && g.bfCount <= 4, `Omega glass anatomy: ${JSON.stringify(g)}`);
+  check(g.radius === "24px" && g.shadows >= 8 && g.hasInset && g.beforeGradCount === 1 && g.afterBorder && parseFloat(g.afterPad) >= 2 && g.infoQuiet && g.bfCount <= 4, `Omega glass anatomy: ${JSON.stringify(g)}`);
 
   // Strict >= 4.5:1 check for ALL text elements inside .specimen (including large titles and stems)
   const smallAudit = await contrastAudit(s.page, ".specimen .note,.specimen .option-label span,.specimen .hint,.specimen .grid-table th,.specimen .if-badge,.specimen .pill-group button");
@@ -2355,8 +2357,8 @@ test("G1", "Omega glass tablet anatomy, quiet info/Midnight unchanged, card text
   await s.close();
 });
 
-test("G2", "Omega mouse-only rAF tilt, sliding specular, gentle return, and exclusions", ["omega"], async () => {
-  // 1. Desktop mouse hover -> tilts and specular slides -> gentle return on leave
+test("G2", "Omega mouse-only rAF tilt, gentle return, and exclusions", ["omega"], async () => {
+  // 1. Desktop mouse hover -> tilts -> gentle return on leave
   const s = await open({ hash: "#en/single/omega", w: 1280, h: 800 });
   await s.page.waitForFunction(() => window.omega?.active);
   await s.page.evaluate(() => document.getElementById("single").scrollIntoView({ behavior: "instant", block: "center" }));
@@ -2372,11 +2374,10 @@ test("G2", "Omega mouse-only rAF tilt, sliding specular, gentle return, and excl
     return {
       rx: parseFloat(c.style.getPropertyValue("--rx")),
       ry: parseFloat(c.style.getPropertyValue("--ry")),
-      gx: parseFloat(c.style.getPropertyValue("--gx")),
       tx: getComputedStyle(c).transform
     };
   });
-  check(hovered.rx > 0.5 && hovered.ry > 0.5 && hovered.gx > 54 && hovered.tx.startsWith("matrix3d("), `tilt active: ${JSON.stringify(hovered)}`);
+  check(hovered.rx > 0.5 && hovered.ry > 0.5 && hovered.tx.startsWith("matrix3d("), `tilt active: ${JSON.stringify(hovered)}`);
   await s.page.mouse.move(10, 400);
   await s.page.waitForTimeout(40);
   const returning = await s.page.evaluate(() => {
