@@ -562,28 +562,25 @@ function setCurrent(id) {
 function observeRooms() {
   roomObserver?.disconnect();
   if (!("IntersectionObserver" in window)) return;
-  const visible = new Map();
+  // Intersection entries only describe rooms crossing a threshold. Compare all
+  // visible rooms at the same scroll position, including tall phone layouts.
+  const visible = new Set();
   roomObserver = new IntersectionObserver(entries => {
-    const mid = innerHeight / 2;
     for (const entry of entries) {
-      if (entry.isIntersecting) {
-        const b = entry.boundingClientRect;
-        visible.set(entry.target.id, {
-          h: entry.intersectionRect.height,
-          d: Math.abs((b.top + b.bottom) / 2 - mid)
-        });
-      } else {
-        visible.delete(entry.target.id);
-      }
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
     }
     let bestId = "", bestH = 0, bestD = Infinity;
-    for (const [id, info] of visible) {
-      if (info.h > bestH + 4 || (Math.abs(info.h - bestH) <= 4 && info.d < bestD)) {
-        bestId = id; bestH = info.h; bestD = info.d;
+    for (const room of visible) {
+      const { top, bottom } = room.getBoundingClientRect();
+      const h = Math.min(innerHeight, bottom) - Math.max(0, top);
+      const d = Math.abs((top + bottom - innerHeight) / 2);
+      if (h > bestH + 4 || (Math.abs(h - bestH) <= 4 && d < bestD)) {
+        bestId = room.id; bestH = h; bestD = d;
       }
     }
     if (bestId && bestId !== currentRoom) setCurrent(bestId);
-  }, { threshold: [0, 0.35, 0.7, 1] });
+  }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) });
   for (const room of document.querySelectorAll(".room")) roomObserver.observe(room);
 }
 
@@ -1057,10 +1054,21 @@ const layoutObserver = new ResizeObserver(entries => {
   for (const { target } of entries) if (target.isConnected) checkLayout(target);
 });
 
+function northStar() {
+  return svg([
+    ["path", { d: "M20 2Q21 23 38 24Q21 25 20 46Q19 25 2 24Q19 23 20 2Z", fill: "var(--star-base)" }],
+    ["path", { d: "M20 2Q21 23 38 24H20V46Q19 25 2 24H20Z", fill: "var(--star-facet)" }],
+    ["circle", { cx: 20, cy: 24, r: 13, stroke: "var(--star-base)", "stroke-opacity": ".6",
+      "stroke-width": ".8", "stroke-dasharray": "14.4 6", "stroke-dashoffset": "-3" }],
+    ["circle", { cx: 20, cy: 24, r: 2, fill: "var(--star-core)" }]
+  ], "0 0 40 48", { class: "north-star", fill: "none" });
+}
+
 function createCard(specimen) {
   const card = node("div", "specimen");
   const top = node("div", "card-top");
   const title = el("h2", "card-title", `spec.${specimen.id}.title`);
+  title.prepend(northStar());
   title.id = `${specimen.id}-title`;
   title.tabIndex = -1;
   top.append(title);
